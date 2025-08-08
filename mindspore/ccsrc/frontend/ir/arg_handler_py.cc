@@ -290,11 +290,19 @@ PyObject *ScalarTensorToScalar(const std::string &op_name, const std::string &ar
 }
 
 PyObject *ScalarTensorToInt(const std::string &op_name, const std::string &arg_name, PyObject *arg) {
-  return ScalarTensorToScalar(op_name, arg_name, arg);
+  const auto &scalar = ScalarTensorToScalar(op_name, arg_name, arg);
+  if (!PyLong_Check(scalar)) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', '" << arg_name << "' is not an integral value.";
+  }
+  return scalar;
 }
 
 PyObject *ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name, PyObject *arg) {
-  return ScalarTensorToScalar(op_name, arg_name, arg);
+  const auto &scalar = ScalarTensorToScalar(op_name, arg_name, arg);
+  if (!PyFloat_Check(scalar)) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', '" << arg_name << "' is not a floating-point value.";
+  }
+  return scalar;
 }
 }  // namespace pynative
 }  // namespace mindspore
