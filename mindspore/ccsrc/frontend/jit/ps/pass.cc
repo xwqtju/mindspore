@@ -1818,6 +1818,8 @@ bool OptAfterJitGradPass(const ResourcePtr &resource) {
     {"ad_related_special_op_eliminate", ad_related_special_op_eliminate},
     {"updatestate_depend_eliminate", opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater())},
     {"mutable_op_eliminate", mutable_op_eliminate},
+    {"renormalize", opt::OptPassConfig::Renormalize()},
+    {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
   });
   if (pynative::GradState::Get().RequiresGrad()) {
     opt::OptPassConfig inline_after_jit_grad =
