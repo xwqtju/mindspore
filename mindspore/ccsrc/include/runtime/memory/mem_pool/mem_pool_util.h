@@ -177,6 +177,13 @@ inline bool IsEnableSmallPool() {
   static const bool is_enable_small_pool = [] { return IsEnableAllocConfig(kAllocEnableSmallPool); }();
   return is_enable_small_pool;
 }
+
+/// @brief Check if enable_mem_huge_1g environment variable is enabled.
+/// @return True if enable_mem_huge_1g is enabled, allocate 1G physical memory each time, false otherwise.
+inline bool IsEnableMemHuge1G() {
+  static const bool is_enable_mem_huge_1g = [] { return IsEnableAllocConfig(kAllocEnableMemHuge1G); }();
+  return is_enable_mem_huge_1g;
+}
 }  // namespace mem_pool
 }  // namespace memory
 }  // namespace mindspore
