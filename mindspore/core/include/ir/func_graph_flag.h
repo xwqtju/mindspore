@@ -67,6 +67,7 @@ const char FUNC_GRAPH_FLAG_PREFETCH[] = "count";
 const char FUNC_GRAPH_FLAG_PACK_FN_GRAD[] = "pack_fn_grad";
 const char FUNC_GRAPH_FLAG_UNPACK_FN_GRAD[] = "unpack_fn_grad";
 const char FUNC_GRAPH_FLAG_PREFETCH_GRAD[] = "count_grad";
+const char FUNC_GRAPH_FLAG_NOT_CHECK[] = "not_check";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_FUNC_GRAPH_FLAG_H_

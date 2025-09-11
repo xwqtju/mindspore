@@ -43,6 +43,7 @@ class OffLoadFuncGraph {
   void AddAttrForUnpackFuncNodes();
 
   void ClearOffloadFlags();
+  void AddNotCheckFlags();
 
   FuncGraphManagerPtr manager_;
   FuncGraphPtr offload_graph_;
@@ -261,6 +262,11 @@ void OffLoadFuncGraph::ClearOffloadFlags() {
   offload_graph_->erase_flag(FUNC_GRAPH_FLAG_PREFETCH_GRAD);
 }
 
+void OffLoadFuncGraph::AddNotCheckFlags() {
+  MS_EXCEPTION_IF_NULL(offload_graph_);
+  offload_graph_->set_flag(FUNC_GRAPH_FLAG_NOT_CHECK, true);
+}
+
 bool OffLoad(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(opt);
@@ -293,6 +299,9 @@ bool OffLoad(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
 
       // Clear flag for offload_func.
       off_load_func.ClearOffloadFlags();
+
+      // Add not check flag for offload_func.
+      off_load_func.AddNotCheckFlags();
     }
   }
   return false;
