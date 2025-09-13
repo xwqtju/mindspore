@@ -56,18 +56,6 @@ class TestMemBufAllocator : public UT::Common {
   virtual ~TestMemBufAllocator() = default;
 };
 
-// A test helper class to access private members of MemBufAllocator
-class TestHelper : public AbstractDynamicMemPool {
- public:
-  static void AddToFreeMemBufs(MemBufAllocator *allocator, MemBuf *mem_buf) {
-    allocator->free_mem_bufs_.insert(mem_buf);
-  }
-
-  static void AddToEagerFreeMemBufs(MemBufAllocator *allocator, MemBuf *mem_buf) {
-    allocator->eager_free_mem_bufs_.insert(mem_buf);
-  }
-};
-
 /// Feature: test brief info for MemBufAllocator.
 /// Description: test brief ino.
 /// Expectation: all interface work normally and can not throw exception.
@@ -694,7 +682,6 @@ TEST_F(TestMemBufAllocator, test_merge_mem_buf_with_friend) {
 /// Expectation: search function should merge first two mem bufs into one eager free mem buf.
 TEST_F(TestMemBufAllocator, test_search_available_mem_buf) {
   auto allocator = GenerateMemBufAllocatorPtr();
-
   // Create mem bufs idle(1MB) -> eager_free(1MB) -> idle(1MB) -> eager_free(1MB)
   constexpr size_t kMB = 1024 * 1024;
   std::uintptr_t base_addr = 0x10000000;
@@ -711,15 +698,13 @@ TEST_F(TestMemBufAllocator, test_search_available_mem_buf) {
   mem_buf3->prev_ = mem_buf2;
   mem_buf3->next_ = mem_buf4;
   mem_buf4->prev_ = mem_buf3;
-
-  TestHelper::AddToFreeMemBufs(allocator.get(), mem_buf1);
-  TestHelper::AddToFreeMemBufs(allocator.get(), mem_buf3);
-  TestHelper::AddToEagerFreeMemBufs(allocator.get(), mem_buf2);
-  TestHelper::AddToEagerFreeMemBufs(allocator.get(), mem_buf4);
+  allocator->free_mem_bufs_.insert(mem_buf1);
+  allocator->free_mem_bufs_.insert(mem_buf3);
+  allocator->eager_free_mem_bufs_.insert(mem_buf2);
+  allocator->eager_free_mem_bufs_.insert(mem_buf4);
 
   auto expect_null_ptr = allocator->SearchAvailableMemBuf(10 * kMB);
   EXPECT_EQ(expect_null_ptr, nullptr);
-
   auto result = allocator->SearchAvailableMemBuf(3.5 * kMB);
   EXPECT_EQ(result->size_, 4 * kMB);
   EXPECT_EQ(result->status_, MemBufStatus::kMemBufEagerFree);

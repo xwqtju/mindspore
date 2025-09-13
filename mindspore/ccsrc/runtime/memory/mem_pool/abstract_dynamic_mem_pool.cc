@@ -115,7 +115,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
   return nullptr;
 }
 
-MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
+inline MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
   if (!enable_eager_free_ || MS_UNLIKELY(is_customized_)) {
     return nullptr;
   }
@@ -133,8 +133,7 @@ MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
   };
 
   // Since free mem buf is not big enough, try to search in eager free mem bufs.
-  for (auto it = eager_free_mem_bufs_.begin(); it != eager_free_mem_bufs_.end(); ++it) {
-    auto mem_buf = *it;
+  for (auto mem_buf : eager_free_mem_bufs_) {
     // Two mem bufs with the same status will merge to one when they perform allocate/free operation,
     // so prev mem buf can't be eager free.
     if (mem_buf->prev_ != nullptr && mem_buf->prev_->status_ == MemBufStatus::kMemBufIdle) {
@@ -148,26 +147,12 @@ MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
         // will be mapped in the method MapAndSplitMemBuf
         mem_buf->status_ = MemBufStatus::kMemBufEagerFree;
       } else {
-        eager_free_mem_bufs_.erase(mem_buf);
+        EraseEagerFreeBuf(mem_buf);
       }
       while (mem_buf->size_ < size) {
         auto next = mem_buf->next_;
-        mem_buf->size_ += next->size_;
-        // remove next mem buf
-        mem_buf->next_ = next->next_;
-        if (next->next_ != nullptr) {
-          next->next_->prev_ = mem_buf;
-        }
-        // Since there are enough usable mem bufs for allocating size,
-        // so next mem buf must be idle or eager_free.
-        if (next->status_ == MemBufStatus::kMemBufEagerFree) {
-          eager_free_mem_bufs_.erase(next);
-        } else {
-          free_mem_bufs_.erase(next);
-        }
-        delete next;
+        MergeMemBuf(next, mem_buf);
       }
-
       return mem_buf;
     }
   }
@@ -559,7 +544,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
   // Update stat.
   mem_stat_ptr_->used_size_ += mem_buf->size_;
   mem_stat_ptr_->UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
-  MS_LOG(INFO) << "Memory stat info : " << mem_stat_.ToJson() << ".";
+  MS_LOG(INFO) << "Memory stat info : " << mem_stat_ptr_->ToJson() << ".";
   return std::make_pair(mem_buf, allocator);
 }
 
