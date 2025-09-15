@@ -451,12 +451,6 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
 
   const TensorStorageInfoPtr tensor_storage_info() const { return tensor_storage_info_; }
   void set_tensor_storage_info(const TensorStorageInfoPtr &storage_info) {
-    if (storage_info) {
-      auto ori_shape = storage_info->ori_shape;
-      auto type_size = GetTypeByte(TypeIdToType(dtype_id()));
-      storage_info->ori_size =
-        std::accumulate(ori_shape.begin(), ori_shape.end(), type_size, std::multiplies<size_t>());
-    }
     tensor_storage_info_ = storage_info;
   }
 
