@@ -258,11 +258,10 @@ KernelRunner::KernelRunner(const std::string &name, const CNodePtr &kernel, cons
   std::vector<bool> is_output_kernel(AnfAlgo::GetOutputAddressNum(kernel), false);
   is_output_kernel_.swap(is_output_kernel);
   std::iota(output_free_index_.begin(), output_free_index_.end(), 0);
-  is_view_kernel_ = common::AnfAlgo::IsViewNode(kernel);
-  need_ref_for_storage_info_ = !is_view_kernel_;
+  need_ref_for_storage_info_ = !common::AnfAlgo::IsViewNode(kernel);
   MS_LOG(DEBUG) << "Input free index:" << input_free_index_ << " output free index:" << output_free_index_
-                << "Is view kernel: " << is_view_kernel_ << " need ref storage info:" << need_ref_for_storage_info_
-                << " for actor:" << GetAID() << " kernel:" << kernel->DebugString();
+                << " need ref storage info:" << need_ref_for_storage_info_ << " for actor:" << GetAID()
+                << " kernel:" << kernel->DebugString();
   const auto &prim = GetCNodePrimitive(kernel_);
   if (prim) {
     rw_write_index_ = prim->rw_write_input_indexes();
@@ -1142,7 +1141,7 @@ void KernelRunner::UpdateRefDeviceAddress(OpContext<KernelTensor> *const context
     }
     // When output has view information, the size of the device tensor will be inconsistent with shape_vector_,
     // and this size needs to be updated from the input device tensor.
-    if (is_view_kernel_ || output_kernel_tensors_[pair.first]->tensor_storage_info() != nullptr) {
+    if (output_kernel_tensors_[pair.first]->tensor_storage_info() != nullptr) {
       output_device_tensor->SetSize(input_device_tensor->GetSize());
     }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
@@ -1169,7 +1168,8 @@ void KernelRunner::FetchOutputDeviceTensor(OpContext<KernelTensor> *const contex
   for (size_t i = 0; i < output_kernel_tensors.size(); ++i) {
     MS_EXCEPTION_IF_NULL(output_kernel_tensors[i]);
     auto &output_address = output_kernel_tensors[i]->device_address();
-    if (output_size_list[i] == output_address->GetSize()) {
+    if (output_kernel_tensors[i]->tensor_storage_info() != nullptr ||
+        output_size_list[i] == output_address->GetSize()) {
       continue;
     }
     output_address->SetSize(output_size_list[i]);
@@ -1217,7 +1217,7 @@ void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const con
     }
   }
 
-  if (is_view_kernel_ || has_dynamic_ || view_input) {
+  if (has_dynamic_ || view_input) {
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
     ResizeKernelMod();
 
@@ -1384,7 +1384,7 @@ void KernelRunner::InferAndUpdateDeviceTensorSize(OpContext<KernelTensor> *const
     InferAndResize(context);
     FetchOutputDeviceTensor(context);
     FetchWorkspaceDeviceTensor();
-  } else if (is_view_kernel_ || view_input) {
+  } else if (view_input) {
     ResizeKernelMod();
     FetchOutputDeviceTensor(context);
     FetchWorkspaceDeviceTensor();
