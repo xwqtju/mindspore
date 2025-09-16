@@ -32,6 +32,9 @@
 #include "include/common/pynative/common_utils.h"
 #include "pyboost/functions/auto_grad_guard.h"
 #include "pyboost/functions/auto_generate/functions.h"
+#include "include/common/utils/exception.h"
+#include "include/common/utils/pyobj_manager.h"
+#include "pynative/backward/backward_node_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -53,6 +56,7 @@ ValuePtrList ConvertOutputTensorList(const py::object &obj) {
   return res;
 }
 
+
 TensorPtr ViewAsSelfWithNoGrad(const TensorPtr &self) {
   kernel::pyboost::OpStatus status{false, DeviceManagerConf::GetInstance()->device_type()};
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
@@ -60,34 +64,50 @@ TensorPtr ViewAsSelfWithNoGrad(const TensorPtr &self) {
   return kernel::pyboost::view(self, self->shape());
 }
 
-void ProcessInputs(const std::shared_ptr<FunctionContext> &context, const FunctionPtr &ctx, const py::args &inputs,
+PyObject* PackForwardInput(PyObject *ctx, PyObject *inputs) {
+  Py_ssize_t input_size = PyTuple_GET_SIZE(inputs);
+  PyObject* forward_inputs = PyTuple_New(input_size + kSizeOne);
+  Py_INCREF(ctx);
+  PyTuple_SetItem(forward_inputs, 0, ctx);
+  for (Py_ssize_t index = 0; index < input_size; ++index) {
+    PyObject* input = PyTuple_GET_ITEM(inputs, index);
+    Py_INCREF(input);
+    PyTuple_SetItem(forward_inputs, index + 1, input);
+  }
+  return forward_inputs;
+}
+
+void ProcessInputs(const std::shared_ptr<FunctionContext> &context, FunctionBase *ctx, PyObject* inputs,
                    std::vector<TensorMeta> *inputs_meta) {
-  size_t inputs_size = inputs.size();
+  size_t inputs_size = PyTuple_GET_SIZE(inputs);
   std::vector<bool> is_tensor_input;
   is_tensor_input.reserve(inputs_size);
-  py::tuple need_grad_input = py::tuple(inputs_size);
+  PyObject* need_grad_input = PyTuple_New(inputs_size);
   // Convert input object to tensors.
   TensorPtrSet input_base_tensors;
   input_base_tensors.reserve(inputs_size);
   for (size_t i = 0; i < inputs_size; ++i) {
-    const auto tensor = tensor::ConvertToTensor(inputs[i]);
+    const auto tensor = tensor::ConvertToTensor(PyTuple_GetItem(inputs,i));
     if (tensor != nullptr) {
       (void)is_tensor_input.emplace_back(true);
       tensor->set_need_pipeline_sync(true);
-      need_grad_input[i] = AutoGradUtil::NeedGrad(tensor) ? py::bool_(true) : py::bool_(false);
+      PyObject* grad_flag = AutoGradUtil::NeedGrad(tensor) ? Py_True : Py_False;
+      Py_INCREF(grad_flag);
+      PyTuple_SET_ITEM(need_grad_input, i, grad_flag);
       (void)context->inputs.emplace_back(tensor);
       (void)inputs_meta->emplace_back(TensorMeta(tensor->shape(), tensor->Dtype()));
       (void)context->input_value_grad_type.emplace_back(AutoGradUtil::SetValueGradInfo(tensor, InputType::kConstant));
       input_base_tensors.insert(tensor);
     } else {
       (void)is_tensor_input.emplace_back(false);
-      need_grad_input[i] = py::bool_(false);
+      Py_INCREF(Py_False);
+      PyTuple_SET_ITEM(need_grad_input, i, Py_False);
       (void)context->inputs.emplace_back(kNone);
       (void)inputs_meta->emplace_back();
     }
   }
-  ctx->set_is_tensor_input(is_tensor_input);
-  ctx->set_needs_input_grad(need_grad_input);
+  ctx->is_tensor_input = is_tensor_input;
+  ctx->needs_input_grad = need_grad_input;
   context->input_base_tensors = input_base_tensors;
 }
 }  // namespace
@@ -95,78 +115,83 @@ void ProcessInputs(const std::shared_ptr<FunctionContext> &context, const Functi
 const char CUSTOM_FORWARD_NAME[] = "forward";
 const char CUSTOM_BACKWARD_NAME[] = "backward";
 
-static TensorPtrSet parse_mark_dirty(const FunctionPtr &fptr) {
+static TensorPtrSet parse_mark_dirty(FunctionBase* fptr) {
   // versions of modified tensors should be increased.
   TensorPtrSet dirty;
-  py::object dirty_tensors = fptr->dirty_tensors();
+  PyObject* dirty_tensors = fptr->dirty_tensors;
   if (!dirty_tensors) {
     return dirty;
   }
-  if (!py::isinstance<py::tuple>(dirty_tensors)) {
-    MS_LOG(EXCEPTION) << "dirty_tensors of functionbase should be a tuple, but get a " << dirty_tensors.get_type();
+  if (!PyTuple_Check(dirty_tensors)) {
+    MS_LOG(EXCEPTION) << "dirty_tensors of functionbase should be a tuple, but get a " << Py_TYPE(dirty_tensors)->tp_name;
   }
-  py::tuple dirty_tensors_tp = py::cast<py::tuple>(dirty_tensors);
-  size_t num_dirty = dirty_tensors_tp.size();
+
+  size_t num_dirty = PyTuple_GET_SIZE(dirty_tensors);
   for (size_t i = 0; i < num_dirty; i++) {
-    py::object elem = dirty_tensors_tp[i];
+    PyObject* elem = PyTuple_GetItem(dirty_tensors, i);
     if (!tensor::IsTensorPy(elem)) {
-      MS_LOG(EXCEPTION) << "element of dirty_tensors should be a tensor, but get a " << elem.get_type();
+      MS_LOG(EXCEPTION) << "element of dirty_tensors should be a tensor, but get a " << Py_TYPE(elem)->tp_name;
     }
     auto base_tensor = tensor::ConvertToTensor(elem);
     MS_EXCEPTION_IF_NULL(base_tensor);
     dirty.insert(base_tensor);
     base_tensor->BumpVersion();
   }
-  fptr->set_dirty_tensors(py::none());
+  Py_DECREF(dirty_tensors);
+  fptr->dirty_tensors = Py_None;
+  Py_INCREF(Py_None);
   return dirty;
 }
 
-static TensorPtrSet parse_non_differentiable(const FunctionPtr &fptr) {
+static TensorPtrSet parse_non_differentiable(FunctionBase* fptr) {
   TensorPtrSet non_diff;
-  py::object non_diff_obj = fptr->non_differentiable();
+  PyObject* non_diff_obj = fptr->non_differentiable;
   if (!non_diff_obj) {
     return non_diff;
   }
-  if (!py::isinstance<py::tuple>(non_diff_obj)) {
-    MS_LOG(EXCEPTION) << "non_differentiable of functionbase should be a tuple, but get a " << non_diff_obj.get_type();
+  if (!PyTuple_Check(non_diff_obj)) {
+    MS_LOG(EXCEPTION) << "non_differentiable of functionbase should be a tuple, but get a " << Py_TYPE(non_diff_obj)->tp_name;
   }
-  py::tuple non_diff_tp = py::cast<py::tuple>(non_diff_obj);
-  size_t num_non_diff = non_diff_tp.size();
+  size_t num_non_diff = PyTuple_GET_SIZE(non_diff_obj);
   for (size_t i = 0; i < num_non_diff; i++) {
-    py::object elem = non_diff_tp[i];
+    PyObject* elem = PyTuple_GetItem(non_diff_obj, i);
     if (!tensor::IsTensorPy(elem)) {
-      MS_LOG(EXCEPTION) << "element of non_differentiable should be a tensor, but get a " << elem.get_type();
+      MS_LOG(EXCEPTION) << "element of non_differentiable should be a tensor, but get a " << Py_TYPE(elem)->tp_name;
     }
     auto base_tensor = tensor::ConvertToTensor(elem);
     MS_EXCEPTION_IF_NULL(base_tensor);
     non_diff.insert(base_tensor);
   }
-  fptr->set_non_differentiable(py::none());
+  Py_DECREF(non_diff_obj);
+  fptr->non_differentiable = Py_None;
+  Py_INCREF(Py_None);
   return non_diff;
 }
 
-static TensorPtrList parse_to_save(const FunctionPtr &fptr) {
+static TensorPtrList parse_to_save(FunctionBase* fptr) {
   TensorPtrList to_save_tensors;
-  py::object to_save_obj = fptr->raw_saved_tensors();
+  PyObject* to_save_obj = fptr->saved_tensors;
   if (!to_save_obj) {
     return to_save_tensors;
   }
-  if (!py::isinstance<py::tuple>(to_save_obj)) {
-    MS_LOG(EXCEPTION) << "saved_tensors of functionbase should be a tuple, but get a " << to_save_obj.get_type();
+  if (!PyTuple_Check(to_save_obj)) {
+    MS_LOG(EXCEPTION) << "saved_tensors of functionbase should be a tuple, but get a " << Py_TYPE(to_save_obj)->tp_name;
   }
-  py::tuple to_save_tp = py::cast<py::tuple>(to_save_obj);
-  size_t num_to_save = to_save_tp.size();
+  size_t num_to_save = PyTuple_GET_SIZE(to_save_obj);
   for (size_t i = 0; i < num_to_save; i++) {
-    py::object elem = to_save_tp[i];
-    TensorPtr tensor = nullptr;
+    py::handle elem = PyTuple_GET_ITEM(to_save_obj, i);
     if (tensor::IsTensorPy(elem)) {
-      tensor = tensor::ConvertToTensor(elem);
-    } else if (!py::isinstance<py::none>(elem)) {
-      MS_LOG(EXCEPTION) << "element of to_save should be a tensor, but get a " << elem.get_type();
+      auto base_tensor = tensor::ConvertToTensor(elem);
+      to_save_tensors.emplace_back(base_tensor);
+      continue;
     }
-    to_save_tensors.emplace_back(tensor);
+    if (elem == Py_None) {
+      to_save_tensors.emplace_back(nullptr);
+      continue;
+    }
   }
-  fptr->set_saved_tensors(py::object());
+  Py_DECREF(to_save_obj);
+  fptr->saved_tensors = nullptr;
   return to_save_tensors;
 }
 
@@ -228,12 +253,12 @@ void CleanBackwardUnusedTensorDeviceAddress(const std::shared_ptr<FunctionContex
   }
 }
 
-void ConstructContextAfterForward(const std::shared_ptr<FunctionContext> &context, const FunctionPtr &ctx,
+void ConstructContextAfterForward(const std::shared_ptr<FunctionContext> &context, FunctionBase* ctx,
                                   const py::object &outputs) {
   // Convert output object to tensors.
   context->flatten_outputs = ConvertOutputTensorList(outputs);
-  MS_LOG(DEBUG) << "function base info, has dirty_tensors: " << static_cast<bool>(ctx->dirty_tensors())
-                << "has non_differentiable" << static_cast<bool>(ctx->non_differentiable());
+  MS_LOG(DEBUG) << "function base info, has dirty_tensors: " << static_cast<bool>(ctx->dirty_tensors)
+                << "has non_differentiable" << static_cast<bool>(ctx->non_differentiable);
   // Convert object use decided to tensors.
   context->dirty_tensors = parse_mark_dirty(ctx);
   context->non_diff_tensors = parse_non_differentiable(ctx);
@@ -243,47 +268,50 @@ void ConstructContextAfterForward(const std::shared_ptr<FunctionContext> &contex
                 << "saved_tensors size: " << context->to_save_tensors.size();
 }
 
-py::object FunctionBase::saved_tensors() const {
+PyObject* FunctionBase_saved_tensors(FunctionBase *self, void *unused)  {
   // forward
-  if (saved_tensors_) {
-    return saved_tensors_;
+  if (self->saved_tensors) {
+    Py_INCREF(self->saved_tensors);
+    return self->saved_tensors;
   }
-  auto grad_node = weak_grad_node_.lock();
+  auto grad_node = self->weak_grad_node.lock();
   if (grad_node == nullptr) {
-    return py::tuple();
+    return PyTuple_New(0);
   }
   auto saved_tensors = grad_node->GetSavedTensors();
-  py::tuple res(saved_tensors.size());
+  PyObject* res = PyTuple_New(saved_tensors.size());
   for (size_t i = 0; i < saved_tensors.size(); i++) {
     const auto &saved_tensor = saved_tensors[i];
     if (saved_tensor == nullptr) {
-      res[i] = py::none();
+      Py_INCREF(Py_None);
+      PyTuple_SetItem(res, i, Py_None);
       continue;
     }
-    res[i] = CValueToPybindObj(saved_tensor->UnWrap(grad_node));
+    PyTuple_SetItem(res, i, tensor::Wrap(saved_tensor->UnWrap(grad_node)));
   }
   return res;
 }
 
-py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
+PyObject* FunctionBase_apply(PyObject* cls, PyObject* inputs) {
+  HANDLE_MS_EXCEPTION
   MS_LOG(DEBUG) << "enter apply function.";
   auto context = std::make_shared<FunctionContext>();
-  py::function forward_fn = py::getattr(cls, CUSTOM_FORWARD_NAME);
-  py::function backward_fn = py::getattr(cls, CUSTOM_BACKWARD_NAME);
-
+  auto forward_fn = py::reinterpret_steal<py::object>(PyObject_GetAttrString(cls, CUSTOM_FORWARD_NAME));
+  auto backward_fn = py::reinterpret_steal<py::object>(PyObject_GetAttrString(cls, CUSTOM_BACKWARD_NAME));
   // New a python object.
-  py::object ctx_obj = cls();
-  auto ctx = py::cast<FunctionPtr>(ctx_obj);
+  auto ctx_obj = py::reinterpret_steal<py::object>(PyObject_CallFunctionObjArgs(cls, nullptr));
+  auto ctx = reinterpret_cast<FunctionBase *>(ctx_obj.ptr());
   MS_EXCEPTION_IF_NULL(ctx);
+  Py_ssize_t args_size = PyTuple_GET_SIZE(inputs);
   std::vector<TensorMeta> inputs_meta;
-  inputs_meta.reserve(inputs.size());
-  context->inputs.reserve(inputs.size());
-
+  inputs_meta.reserve(args_size);
+  context->inputs.reserve(args_size);
   runtime::Pipeline::Get().WaitFrontend();
   runtime::Pipeline::Get().WaitBpropStage();  // wait to get inputs value
   ProcessInputs(context, ctx, inputs, &inputs_meta);
-  auto type_name = py::cast<std::string>(ctx_obj.get_type().attr("__name__"));
+  std::string type_name(((PyTypeObject*)cls)->tp_name);
   const auto custom_fn = BackwardNode::Create<PyBackwardNode>(std::move(type_name), backward_fn, ctx_obj, inputs_meta);
+  ctx->weak_grad_node = custom_fn;
   UpdateNextEdges(custom_fn, context->inputs);
   // Get need grad before forward.
   bool need_do_grad = GradState::Get().RequiresGrad() && AutoGradUtil::NeedGrad(context->inputs);
@@ -291,16 +319,18 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
   py::object outputs;
   {
     NoGradGuard no_grad;
-    outputs = forward_fn(ctx_obj, *inputs);
+    auto forward_inputs = py::reinterpret_steal<py::object>(PackForwardInput(ctx_obj.ptr(), inputs));
+    outputs = py::reinterpret_steal<py::object>(PyObject_CallObject(forward_fn.ptr(), forward_inputs.ptr()));
+    if (!outputs) {
+      return nullptr;
+    }
   }
   bool modified = ensure_obj_tuple(&outputs);
 
   runtime::Pipeline::Get().WaitFrontend();
   ConstructContextAfterForward(context, ctx, outputs);
   custom_fn->SetOutputSize(context->flatten_outputs.size());
-  ctx->set_weak_grad_node(custom_fn);
   context->grad_node = custom_fn;
-
   auto &flatten_outputs = context->flatten_outputs;
   const auto &non_diff_tensors = context->non_diff_tensors;
   const auto &input_tensor_set = context->input_base_tensors;
@@ -344,9 +374,10 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
   if (!need_do_grad) {
     MS_LOG(DEBUG) << "no need to do grad.";
     if (modified) {
-      return output_ret[0];
+      py::object output = output_ret[0];
+      return output.release().ptr();
     }
-    return std::move(output_ret);
+    return output_ret.release().ptr();
   }
 
   // Clean device address to reduce the occupation of resources.
@@ -364,30 +395,210 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
 
   MS_LOG(DEBUG) << "Leave apply function.";
   if (modified) {
-    return output_ret[0];
+    py::object output = output_ret[0];
+    return output.release().ptr();
   }
-  return std::move(output_ret);
-}
-
-template <typename Getter>
-auto make_getter(Getter getter) {
-  return py::cpp_function([getter](FunctionBase &self) -> py::object {
-    py::object result = (self.*getter)();
-    return result ? result : py::none();
-  });
-}
-
-void RegFunctionBase(const py::module *m) {
-  (void)py::class_<FunctionBase, std::shared_ptr<FunctionBase>>(*m, "FunctionBase")
-    .def(py::init<>())
-    .def_static("apply", &FunctionBase::apply, "functionbase apply interface.")
-    .def_property("needs_input_grad", make_getter(&FunctionBase::needs_input_grad), &FunctionBase::set_needs_input_grad)
-    .def_property("saved_tensors", &FunctionBase::saved_tensors, &FunctionBase::set_saved_tensors)
-    .def_property("non_differentiable", make_getter(&FunctionBase::non_differentiable),
-                  &FunctionBase::set_non_differentiable)
-    .def_property("dirty_tensors", make_getter(&FunctionBase::dirty_tensors), &FunctionBase::set_dirty_tensors)
-    .def_property("materialize_grads", &FunctionBase::materialize_grads, &FunctionBase::set_materialize_grads);
+  return output_ret.release().ptr();
+  HANDLE_MS_EXCEPTION_END
 }
 }  // namespace autograd
 }  // namespace pynative
 }  // namespace mindspore
+
+namespace mindspore::pynative::autograd {
+namespace py = pybind11;
+namespace {
+void FunctionBase_clear(FunctionBase *self) {
+  Py_CLEAR(self->saved_tensors);
+  Py_CLEAR(self->dirty_tensors);
+  Py_CLEAR(self->non_differentiable);
+  Py_CLEAR(self->saved_tensors);
+  self->is_tensor_input.clear();
+}
+
+static void FunctionBase_PyDealloc(FunctionBase *self) {
+  FunctionBase_clear(self);
+  self->weak_grad_node.~weak_ptr<PyBackwardNode>();
+  self->is_tensor_input.~vector();
+  Py_TYPE(self)->tp_free((PyObject*)self);
+}
+
+PyObject *FunctionBase_str(FunctionBase *self) {
+  HANDLE_MS_EXCEPTION
+  auto backward_node = self->weak_grad_node.lock();
+  MS_EXCEPTION_IF_NULL(backward_node);
+  return PyUnicode_FromFormat("<%s, seq=%zu>", backward_node->name().c_str(), backward_node->seq_id());
+  HANDLE_MS_EXCEPTION_END
+}
+
+static PyObject *FunctionBase_repr(FunctionBase *self) { return FunctionBase_str(self); }
+
+PyObject *FunctionBase_get_next_edges(FunctionBase *self, void *) {
+  HANDLE_MS_EXCEPTION
+  auto backward_node = self->weak_grad_node.lock();
+  MS_EXCEPTION_IF_NULL(backward_node);
+  return BackwardNode_get_next_edges(backward_node);
+  HANDLE_MS_EXCEPTION_END
+}
+
+int FunctionBase_set_materialize_grads(FunctionBase *self, PyObject* value, void* unused) {
+  HANDLE_MS_EXCEPTION
+  MS_EXCEPTION_IF_NULL(self);
+  MS_EXCEPTION_IF_NULL(value);
+  if (!PyBool_Check(value)) {
+    MS_LOG(EXCEPTION) << "set materialize_grads value should be bool! but got " << Py_TYPE(value)->tp_name;
+  }
+  self->materialize_grads = (value == Py_True);
+  return 0;
+  HANDLE_MS_EXCEPTION_RET_FAIL_END
+}
+
+template <PyObject* FunctionBase::*ptr>
+PyObject*  get_property(PyObject* obj, void* ununsed) {
+  auto self = (FunctionBase *)obj;
+  PyObject *val = self->*ptr;
+  if (!val) {
+    Py_RETURN_NONE;
+  }
+  Py_INCREF(val);
+  return val;
+}
+
+template <PyObject* FunctionBase::*ptr>
+int set_property(PyObject* obj, PyObject *value, void* ununsed) {
+  auto self = (FunctionBase *)obj;
+  if (value == Py_None) {
+    value = nullptr;
+  }
+  Py_XDECREF(self->*ptr);
+  Py_XINCREF(value);
+  self->*ptr = value;
+  return 0;
+}
+
+PyGetSetDef FunctionBase_getseters[] = {
+  {"next_functions", (getter)FunctionBase_get_next_edges, nullptr, "FunctionBase node next edges", nullptr},
+  {"saved_tensors", (getter)FunctionBase_saved_tensors,  &set_property<&FunctionBase::saved_tensors>, "FunctionBase node saved tensors", nullptr},
+  {"needs_input_grad", &get_property<&FunctionBase::needs_input_grad>, &set_property<&FunctionBase::needs_input_grad>, nullptr, nullptr},
+  {"non_differentiable", &get_property<&FunctionBase::non_differentiable>, &set_property<&FunctionBase::non_differentiable>, nullptr, nullptr},
+  {"dirty_tensors", &get_property<&FunctionBase::dirty_tensors>, &set_property<&FunctionBase::dirty_tensors>, nullptr, nullptr},
+  {"materialize_grads", nullptr, (setter)FunctionBase_set_materialize_grads, nullptr, nullptr},
+  {nullptr}};
+
+PyObject *FunctionBase_name(FunctionBase *self, PyObject *) {
+  HANDLE_MS_EXCEPTION
+  auto backward_node = self->weak_grad_node.lock();
+  MS_EXCEPTION_IF_NULL(backward_node);
+  return PyUnicode_FromString(backward_node->name().c_str());
+  HANDLE_MS_EXCEPTION_END
+}
+
+PyObject *FunctionBase_is_leaf(FunctionBase *self, PyObject *) {
+  HANDLE_MS_EXCEPTION
+  auto backward_node = self->weak_grad_node.lock();
+  MS_EXCEPTION_IF_NULL(backward_node);
+  return PyBool_FromLong(backward_node->IsLeaf());
+  HANDLE_MS_EXCEPTION_END
+}
+
+PyObject *FunctionBase_seq_nr(FunctionBase *self, PyObject *) {
+  HANDLE_MS_EXCEPTION
+  auto backward_node = self->weak_grad_node.lock();
+  MS_EXCEPTION_IF_NULL(backward_node);
+  return PyLong_FromSize_t(backward_node->seq_id());
+  HANDLE_MS_EXCEPTION_END
+}
+
+PyObject *FunctionBase_register_pre_hook(FunctionBase *self, PyObject *arg) {
+  HANDLE_MS_EXCEPTION
+  if (!PyCallable_Check(arg)) {
+    PyErr_SetString(PyExc_TypeError, "hook_fn must be callable");
+    return nullptr;
+  }
+  auto backward_node = self->weak_grad_node.lock();
+  MS_EXCEPTION_IF_NULL(backward_node);
+  return BackwardNode_register_pre_hook(backward_node, arg);
+  HANDLE_MS_EXCEPTION_END
+}
+
+PyObject *FunctionBase_register_post_hook(FunctionBase *self, PyObject *arg) {
+  HANDLE_MS_EXCEPTION
+  if (!PyCallable_Check(arg)) {
+    PyErr_SetString(PyExc_TypeError, "hook_fn must be callable");
+    return nullptr;
+  }
+  auto backward_node = self->weak_grad_node.lock();
+  return BackwardNode_register_post_hook(backward_node, arg);
+  HANDLE_MS_EXCEPTION_END
+}
+
+PyObject* FunctionBase_new(PyTypeObject* type, PyObject* args, PyObject* kwargs) {
+  PyObject* obj = type->tp_alloc(type, 0);
+  if (!obj) {
+    return nullptr;
+  }
+  FunctionBase* self = (FunctionBase*)obj;
+  new (&self->weak_grad_node) std::weak_ptr<PyBackwardNode>;
+  self->materialize_grads = true;
+  return obj;
+}
+
+PyMethodDef FunctionBase_methods[] = {
+  {"apply", (PyCFunction)FunctionBase_apply, METH_CLASS | METH_VARARGS, "apply py function"},
+  {"_sequence_nr", (PyCFunction)FunctionBase_seq_nr, METH_NOARGS, "backward node sequence number"},
+  {"name", (PyCFunction)FunctionBase_name, METH_NOARGS, "backward node name"},
+  {"is_leaf", (PyCFunction)FunctionBase_is_leaf, METH_NOARGS, "whether backward node is a leaf node"},
+  {"register_prehook", (PyCFunction)FunctionBase_register_pre_hook, METH_O, "register post hook on BackwardNode"},
+  {"register_hook", (PyCFunction)FunctionBase_register_post_hook, METH_O, "register post hook on BackwardNode"},
+  {nullptr, nullptr, 0, nullptr}};
+
+PyTypeObject FunctionBasePyType = {
+  PyVarObject_HEAD_INIT(nullptr, 0) "FunctionBase", /* tp_name */
+  sizeof(FunctionBase),                           /* tp_basicsize */
+  0,                                                /* tp_itemsize */
+  (destructor)FunctionBase_PyDealloc,                           /* tp_dealloc */
+  0,                                                /* tp_vectorcall_offset */
+  nullptr,                                          /* tp_getattr */
+  nullptr,                                          /* tp_setattr */
+  nullptr,                                          /* tp_reserved */
+  (reprfunc)FunctionBase_repr,                              /* tp_repr */
+  nullptr,                                          /* tp_as_number */
+  nullptr,                                          /* tp_as_sequence */
+  nullptr,                                          /* tp_as_mapping */
+  nullptr,                                          /* tp_hash  */
+  nullptr,                                          /* tp_call */
+  (reprfunc)FunctionBase_str,                               /* tp_str */
+  nullptr,                                          /* tp_getattro */
+  nullptr,                                          /* tp_setattro */
+  nullptr,                                          /* tp_as_buffer */
+  Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE,         /* tp_flags */
+  nullptr,                                          /* tp_doc */
+  nullptr,                                          /* tp_traverse */
+  nullptr,                                          /* tp_clear */
+  nullptr,                                          /* tp_richcompare */
+  0,                                                /* tp_weaklistoffset */
+  nullptr,                                          /* tp_iter */
+  nullptr,                                          /* tp_iternext */
+  FunctionBase_methods,                           /* tp_methods */
+  nullptr,                                          /* tp_members */
+  FunctionBase_getseters,                         /* tp_getset */
+  nullptr,                                          /* tp_base */
+  nullptr,                                          /* tp_dict */
+  nullptr,                                          /* tp_descr_get */
+  nullptr,                                          /* tp_descr_set */
+  0,                                                /* tp_dictoffset */
+  nullptr,                                          /* tp_init */
+  nullptr,                                          /* tp_alloc */
+  FunctionBase_new,                                          /* tp_new */
+};
+}  // namespace
+
+namespace py = pybind11;
+void RegFunctionBase(py::module *m) {
+  if (PyType_Ready(&FunctionBasePyType) < 0) {
+    return;
+  }
+  Py_INCREF(&FunctionBasePyType);
+  m->add_object("FunctionBase", reinterpret_cast<PyObject *>(&FunctionBasePyType));
+}
+}  // namespace mindspore::pynative::autograd
