@@ -14,6 +14,7 @@
 # ============================================================================
 """HSDP parameter"""
 import functools
+from mindspore import jit_class
 import mindspore.ops as ops
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
@@ -24,6 +25,7 @@ import mindspore.parallel.spmd.hsdp.hsdp_comm as comm
 from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel
 
 
+@jit_class
 class HSDPParam:
     """
     HSDP parameter.

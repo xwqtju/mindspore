@@ -27,6 +27,7 @@ from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWith
 from mindspore._checkparam import check_hook_fn
 from mindspore.ops import operations as P
 
+
 SUMMARY_TENSOR_CACHE = []
 
 
@@ -611,6 +612,23 @@ class Morph(PrimitiveWithInfer):
 
     def __call__(self, *args):
         raise RuntimeError("Morph is only supported in GRAPH_MODE.")
+
+
+class CellFunc(Primitive):
+    """
+    TODO: docs
+    """
+    @prim_attr_register
+    def __init__(self, fn, bprop_fn=None):
+        self.add_prim_attr('side_effect_backprop', True)
+        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('side_effect_io', True)
+
+        self.add_prim_attr('__cell_func_flag__', True)
+        self.__cell_func__ = fn
+        self.__cell_bprop_func__ = None
+        if bprop_fn:
+            self.__cell_bprop_func__ = bprop_fn
 
 
 class HookBackward(PrimitiveWithInfer):

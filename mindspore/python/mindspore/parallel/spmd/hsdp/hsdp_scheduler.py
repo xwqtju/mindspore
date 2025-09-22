@@ -17,11 +17,13 @@ import mindspore as ms
 import mindspore.ops as ops
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.tensor import jit_class
 from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
 from mindspore.parallel.spmd.hsdp.hsdp_state import HSDPState
 import mindspore.parallel.spmd.hsdp.hsdp_comm as comm
 
 
+@jit_class
 class HSDPScheduler:
     """HSDPScheduler is used to imply optimizer level."""
 

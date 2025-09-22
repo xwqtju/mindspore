@@ -14,8 +14,10 @@
 # ============================================================================
 """HSDP cell state"""
 from mindspore.parallel.spmd.hsdp.hsdp_param import HSDPParam
+from mindspore import jit_class
 
 
+@jit_class
 class HSDPState:
     """HSDP state for cell"""
     def __init__(self, cell, config):

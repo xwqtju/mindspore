@@ -985,6 +985,29 @@ class Parameter(Tensor_):
         """
         return Tensor_._load(self)
 
+    def register_hsdp_hook(self, hook_func, grad_hook_func):
+        """
+        Register HSDP related hooks, only take effect when network is compiled.
+        """
+        import mindspore.ops.operations.debug_ops as debug_ops
+        from mindspore.nn.cell import Cell
+
+        def bprop_fn(w, m, out, dout):
+            return (dout,)
+
+        class HsdpNet(Cell):
+            def __init__(self) -> None:
+                super().__init__()
+                self.hsdp_hook_func = debug_ops.CellFunc(hook_func, bprop_fn=bprop_fn)
+                self.insert_grad_of = debug_ops.InsertGradientOf(grad_hook_func).recompute()
+
+            def construct(self, w):
+                hooked_w = self.hsdp_hook_func(w)
+                return self.insert_grad_of(hooked_w)
+
+        hsdp_net = HsdpNet()
+        self.hsdp_net = hsdp_net
+
 
 # Metaclass to combine _TensorMeta and the instance check override for Buffer.
 class _BufferMeta(_TensorMeta):
