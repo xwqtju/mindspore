@@ -17,9 +17,9 @@ import mindspore as ms
 import mindspore.ops as ops
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
-from mindspore.parallel.spmd.hsdp.hsdp_state import HSDPState
-import mindspore.parallel.spmd.hsdp.hsdp_comm as comm
+from mindspore.parallel._hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
+from mindspore.parallel._hsdp.hsdp_state import HSDPState
+import mindspore.parallel._hsdp.hsdp_comm as comm
 
 
 class HSDPScheduler:

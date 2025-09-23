@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """HSDP cell state"""
-from mindspore.parallel.spmd.hsdp.hsdp_param import HSDPParam
+from mindspore.parallel._hsdp.hsdp_param import HSDPParam
 
 
 class HSDPState:

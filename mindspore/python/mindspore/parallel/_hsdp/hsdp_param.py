@@ -20,8 +20,8 @@ from mindspore.common.tensor import Tensor
 from mindspore.communication import get_rank, create_group, get_group_size
 from mindspore.common.initializer import initializer
 from mindspore.common.dtype import type_size_in_bytes
-import mindspore.parallel.spmd.hsdp.hsdp_comm as comm
-from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel
+import mindspore.parallel._hsdp.hsdp_comm as comm
+from mindspore.parallel._hsdp.hsdp_utils import OptimizerLevel
 
 
 class HSDPParam:
