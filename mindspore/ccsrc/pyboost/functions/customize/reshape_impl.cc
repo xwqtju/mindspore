@@ -29,7 +29,15 @@ mindspore::tensor::TensorPtr reshape_impl(const mindspore::tensor::TensorPtr &in
   static auto reshape_grad_func = AutoGradFactory::Get().ops_auto_grad_registers().ReshapeGradFuncObj;
 
   auto storage_info = ops::ReshapeBasicTypeCalc(input, shape);
-  const auto &device_target = GetDeviceTarget();
+
+  device::DeviceType device_target;
+  if (DisableAutoH2D()) {
+    device_target = DeviceChecker()
+        .AddInput(input).Device();
+  } else {
+    device_target = GetDeviceTarget();
+  }
+
   if (MS_LIKELY(storage_info)) {
     OpRunStatus::Get().HeterBarrier(device_target);
     MS_LOG(DEBUG) << "View contiguous Reshape Call start";
