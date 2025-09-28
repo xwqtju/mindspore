@@ -19,7 +19,7 @@ from mindspore import nn, Tensor
 from mindspore.communication.management import init
 from mindspore.parallel import hsdp
 from tests.mark_utils import arg_mark
-from tests.st.auto_parallel.spmd.common_net import DenseMutiLayerNet
+from tests.st.auto_parallel.common_net import DenseMutiLayerNet
 
 os.environ["MS_SIMULATION_LEVEL"] = "1"
 os.environ["RANK_SIZE"] = "32"

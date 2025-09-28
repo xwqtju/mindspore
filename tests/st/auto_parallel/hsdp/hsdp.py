@@ -21,7 +21,7 @@ from mindspore.communication import init
 from mindspore.parallel import hsdp
 from hsdp_test_common import hsdp_network_ckpt_path
 from tests.mark_utils import arg_mark
-from tests.st.auto_parallel.spmd.common_net import SlimLeNet
+from tests.st.auto_parallel.common_net import SlimLeNet
 
 ms.set_seed(1)
 ms.set_deterministic(True)

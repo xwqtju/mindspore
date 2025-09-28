@@ -13,5 +13,5 @@
 # limitations under the License.
 # ============================================================================
 """Interfaces for hybrid sharded data parallel"""
-from mindspore.parallel.spmd.hsdp.hsdp import hsdp, HSDPCell
+from mindspore.parallel._hsdp.hsdp import hsdp, HSDPCell
 __all__ = ["hsdp", "HSDPCell"]

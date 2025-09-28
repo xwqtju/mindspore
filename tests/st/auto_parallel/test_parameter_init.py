@@ -17,9 +17,9 @@ import pytest
 from mindspore.communication.management import init
 from mindspore.nn.utils import no_init_parameters
 from mindspore.parallel import init_parameters
-from mindspore.parallel.spmd.hsdp.hsdp import hsdp
+from mindspore.parallel.hsdp.hsdp import hsdp
 from tests.mark_utils import arg_mark
-from tests.st.auto_parallel.spmd.common_net import DenseL3
+from tests.st.auto_parallel.common_net import DenseL3
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="onecard", essential_mark="essential")
 @pytest.mark.parametrize('use_hsdp', [True, False])

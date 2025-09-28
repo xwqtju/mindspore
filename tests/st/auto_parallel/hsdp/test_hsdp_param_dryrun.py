@@ -18,8 +18,8 @@ from mindspore import nn
 from mindspore.parallel import Layout
 from mindspore.nn.utils import no_init_parameters
 from mindspore.communication.management import init
-from mindspore.parallel.spmd.hsdp.hsdp_param import HSDPParam
-from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
+from mindspore.parallel._hsdp.hsdp_param import HSDPParam
+from mindspore.parallel._hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
 os.environ["MS_SIMULATION_LEVEL"] = "0"
 os.environ["RANK_SIZE"] = "32"
 os.environ["RANK_ID"] = "9"

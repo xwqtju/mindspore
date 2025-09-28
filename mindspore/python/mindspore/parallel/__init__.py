@@ -26,8 +26,8 @@ from mindspore.parallel.parameter_broadcast import parameter_broadcast
 from mindspore.parallel.shard import shard, Layout
 from mindspore.parallel.local_func import custom_shard
 from mindspore.parallel.transform_safetensors import unified_safetensors
-from mindspore.parallel.spmd.hsdp.hsdp import hsdp, HSDPCell
-from mindspore.parallel.spmd.parameter_init import init_parameters
+from mindspore.parallel._hsdp.hsdp import hsdp, HSDPCell
+from mindspore.parallel.parameter_init import init_parameters
 
 __all__ = ["set_algo_parameters", "reset_algo_parameters", "get_algo_parameters", "rank_list_for_transform",
            "transform_checkpoint_by_rank", "transform_checkpoints", "merge_pipeline_strategys", "shard",

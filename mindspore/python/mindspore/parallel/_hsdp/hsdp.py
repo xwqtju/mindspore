@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """hybrid shard data parallel interface"""
-from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel
+from mindspore.parallel._hsdp.hsdp_utils import OptimizerLevel
 
 origin_class_to_extend_class = {}
 optimizer_level_map = {
@@ -32,7 +32,7 @@ class HSDPCell:
     """
     def hsdp_init(self, cell, shard_size, threshold, optimizer_level, enable_grad_accumulation, grad_scale):
         """init hsdp scheduler."""
-        from mindspore.parallel.spmd.hsdp.hsdp_scheduler import HSDPScheduler
+        from mindspore.parallel._hsdp.hsdp_scheduler import HSDPScheduler
         self.hsdp_scheduler = HSDPScheduler(cell,
                                             shard_size,
                                             threshold,
