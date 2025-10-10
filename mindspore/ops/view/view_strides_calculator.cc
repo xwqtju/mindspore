@@ -112,4 +112,20 @@ OldTensorInfoPtr GetOldTensorInfo(const tensor::TensorPtr &tensor) {
                                            storage_info->ori_strides, storage_info->storage_offset);
   }
 }
+
+MultiOutViewInferFactory::AdapterCache &MultiOutViewInferFactory::GetAdapterCache() {
+  static AdapterCache cache;
+  return cache;
+}
+
+void MultiOutViewInferFactory::RegisterImpl(const size_t key, Adapter &&f) { GetAdapterCache()[key] = std::move(f); }
+
+std::optional<size_t> MultiOutViewInferFactory::CallImpl(const size_t key, const AdapterInputArgs &args) {
+  auto &cache_funcs = GetAdapterCache();
+  auto it = cache_funcs.find(key);
+  if (it != cache_funcs.end()) {
+    return it->second(args);
+  }
+  return std::nullopt;
+}
 }  // namespace mindspore::ops

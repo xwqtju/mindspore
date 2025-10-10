@@ -21,7 +21,10 @@
 #include <vector>
 #include <optional>
 #include <utility>
+#include <functional>
 #include <tuple>
+#include <unordered_map>
+#include <any>
 
 #include "ir/tensor.h"
 #include "utils/hash_map.h"
@@ -120,6 +123,67 @@ class ViewStridesCalcRegistrar {
 
 #define REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(op_name, func) \
   static ViewStridesCalcRegistrar g_##op_name##StridesCalcReg(#op_name, func, true);
+
+constexpr size_t CompileHashString(std::string_view str) noexcept {
+  size_t h = 0;
+  for (char c : str) {
+    h = (h * 31) + static_cast<unsigned char>(c);
+  }
+  return h;
+}
+
+class OPS_API MultiOutViewInferFactory {
+ private:
+  using AdapterInputArgs = std::vector<std::any>;
+  using AdapterReturnType = std::optional<size_t>;
+  using Adapter = std::function<AdapterReturnType(const AdapterInputArgs &)>;
+  using AdapterCache = std::unordered_map<size_t, Adapter>;
+
+  static AdapterCache &GetAdapterCache();
+  static void RegisterImpl(const size_t key, Adapter &&f);
+  static std::optional<size_t> CallImpl(const size_t key, const AdapterInputArgs &args);
+
+  template <typename... Args, std::size_t... Is>
+  static AdapterReturnType InvokeHelper(size_t (*f)(Args...), const AdapterInputArgs &args,
+                                        std::index_sequence<Is...>) {
+    try {
+      return f(std::any_cast<const std::decay_t<Args> &>(args[Is])...);
+    } catch (const std::bad_any_cast &) {
+      return std::nullopt;
+    }
+  }
+
+ public:
+  template <typename... Args>
+  static void Register(const size_t key, size_t (*f)(Args...)) {
+    auto adapter = [f](const AdapterInputArgs &args) -> AdapterReturnType {
+      if (args.size() != sizeof...(Args)) {
+        return std::nullopt;
+      }
+      return InvokeHelper(f, args, std::index_sequence_for<Args...>{});
+    };
+    RegisterImpl(key, std::move(adapter));
+  }
+
+  template <typename... CallArgs>
+  static std::optional<size_t> Call(const size_t key, CallArgs &&...args) {
+    std::vector<std::any> any_args;
+    any_args.reserve(sizeof...(CallArgs));
+    (any_args.emplace_back(std::forward<CallArgs>(args)), ...);
+    return CallImpl(key, any_args);
+  }
+};
+
+#define REG_MULTI_OUT_VIEW_FUNCTION(key, func)                         \
+  namespace {                                                          \
+  static const bool reg##key##Helper = []() {                          \
+    MultiOutViewInferFactory::Register(CompileHashString(#key), func); \
+    return true;                                                       \
+  }();                                                                 \
+  }
+
+#define CALL_MULTI_OUT_VIEW_FUNCTION(key, ...) \
+  ops::MultiOutViewInferFactory::Call(ops::CompileHashString(#key), ##__VA_ARGS__)
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_VIEWSTRIDESCALCULATOR_H_
