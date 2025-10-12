@@ -99,8 +99,6 @@ mindspore.mint.nn.Conv2d
     异常：
         - **ValueError** - 输入特征图的大小与参数应满足输出公式，以确保输出特征图大小为正，否则会报错。
         - **RuntimeError** - Ascend上受不同型号NPU芯片上L1缓存大小限制，用例尺寸或Kernel Size过大。
-        - **TypeError** - 如果 `in_channels` ， `out_channels` 或者 `groups` 不是int。
-        - **TypeError** - 如果 `kernel_size` ， `stride`， 或者 `dilation` 既不是int也不是tuple/list。
         - **ValueError** - 如果 `in_channels` ， `out_channels`， `kernel_size` ， `stride` 或者 `dilation` 小于1。
         - **ValueError** - 如果 `padding` 小于0。
         - **ValueError** - 如果 `padding` 是 ``"same"`` ， `stride` 不等于1。
