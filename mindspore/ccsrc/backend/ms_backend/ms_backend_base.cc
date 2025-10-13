@@ -81,6 +81,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "ir/func_graph_flag.h"
 #include "ir/graph_utils.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 namespace backend {
@@ -2149,6 +2150,9 @@ void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
 }  // namespace
 
 RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) {
+  uint64_t ms_backend_id = 0;
+  MSTX_START(ms_backend_id, std::string("runtime_backend").c_str(), nullptr,
+             mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      std::to_string(graph_id), true);
   // Main thread bind to core.
@@ -2165,6 +2169,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   MS_EXCEPTION_IF_NULL(root_graph);
 
   if (common::AnfAlgo::IsGraphOutputValueNodeOrParameter(root_graph->output(), inputs, outputs)) {
+    MSTX_END(ms_backend_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     return kRunningSuccess;
   }
 
@@ -2172,6 +2177,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_PRECOMPILE_ONLY) || common::GetEnv("MS_DEV_PRECOMPILE_ONLY") == "1") {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
+    MSTX_END(ms_backend_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     return kRunningSuccess;
   }
 
@@ -2185,6 +2191,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
   if (graph_compiler_info.is_pynative_mode_) {
     RunGraphByCondition(graph_id, graph_compiler_info, inputs, outputs);
+    MSTX_END(ms_backend_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     return kRunningSuccess;
   }
 
@@ -2228,6 +2235,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << graph_id;
+  MSTX_END(ms_backend_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   return kRunningSuccess;
 }
 

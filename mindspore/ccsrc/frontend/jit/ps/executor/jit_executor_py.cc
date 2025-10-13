@@ -31,6 +31,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -56,6 +57,9 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
     static const std::string last_compile_action = kValidate;
     static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
     size_t counter = 0;
+    uint64_t optimize_id = 0;
+    MSTX_START(optimize_id, std::string("optimize").c_str(), nullptr,
+               mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     for (auto &pass : passes) {
       std::string pass_name = pass.first;
       MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
@@ -105,6 +109,7 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
         already_print_profile = true;
       }
     }
+    MSTX_END(optimize_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   });
 
   if (EnabledProfile()) {
