@@ -3637,7 +3637,11 @@ class Cell(Cell_):
                 introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
                 Default: ``False`` .
         """
-        self._recompute_cell = recompute_registry.get()(self.construct)
+        use_reentrant = kwargs.pop('use_reentrant', True)
+        output_recompute = kwargs.pop('output_recompute', False)
+        if output_recompute:
+            use_reentrant = False
+        self._recompute_cell = recompute_registry.get()(self.construct, use_reentrant)
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
             self._mp_comm_recompute(kwargs.get('mp_comm_recompute', False))
