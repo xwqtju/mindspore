@@ -152,6 +152,9 @@ PyObject *Wrap(const BackwardNodePtr &backward_node) {
   }
   if (autograd::isa<PyBackwardNode>(backward_node)) {
     auto py_node = std::static_pointer_cast<PyBackwardNode>(backward_node);
+    if (!py_node->obj()) {
+      MS_LOG(EXCEPTION) << "Try to get grad node of custom function which ctx has been freed!";
+    }
     Py_INCREF(py_node->obj().ptr());
     return py_node->obj().ptr();
   }

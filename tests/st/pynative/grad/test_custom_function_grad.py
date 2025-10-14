@@ -1189,3 +1189,23 @@ def test_custom_function_mark_dirty_error():
 
     with pytest.raises(RuntimeError, match="element of dirty_tensors should be a tensor"):
         MarkDirtyErrorOp.apply(Tensor([1.0]))
+
+
+def test_custom_function_grad_node():
+    """
+    Feature: Custom autograd function.
+    Description: Test grad node saved tensors
+    Expectation: success.
+    """
+    class CustomFunctionContextCell(nn.Cell):
+        def construct(self, x):
+            return CustomFunctionContextNet.apply(x)
+
+    x = Tensor([3, 3, 3], mindspore.float32)
+    forward_net = CustomFunctionContextCell()
+    forward_net.set_grad(True)
+    output = forward_net(x)
+    assert len(output._grad_node.next_functions) == 1
+    assert np.allclose(output._grad_node.saved_tensors[0].asnumpy(), np.array([3., 3., 3.]), 0.00001, 0.00001)
+
+
