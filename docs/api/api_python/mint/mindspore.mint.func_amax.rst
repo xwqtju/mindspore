@@ -17,9 +17,9 @@ mindspore.mint.amax
     返回：
         Tensor，数据类型与 `input` 一致，shape 根据 `dim` 和 `keepdim` 的取值变化。
 
-        - 当 `dim` 为 `()` 且 `keepdim` 为 False 时，输出为 0维tensor，表示 `input` 中所有元素的最大值。
-        - 当 `dim` 为 `1` 且 `keepdim` 为 False 时，输出shape为 :math:`(input.shape[0], input.shape[2], ..., input.shape[n])`。
-        - 当 `dim` 为 `(1, 2)` 且 `keepdim` 为 False 时，输出shape为 :math:`(input.shape[0], input.shape[3], ..., input.shape[n])`。
+        - 当 `dim` 为 `()` 且 `keepdim` 为 `False` 时，输出为零维tensor，表示 `input` 中所有元素的最大值。
+        - 当 `dim` 为 `1` 且 `keepdim` 为 `False` 时，输出shape为 :math:`(input.shape[0], input.shape[2], ..., input.shape[n])`。
+        - 当 `dim` 为 `(1, 2)` 且 `keepdim` 为 `False` 时，输出shape为 :math:`(input.shape[0], input.shape[3], ..., input.shape[n])`。
 
     异常：
         - **ValueError** - `dim` 中任意元素的数值不在 `[-len(input.shape), len(input.shape) - 1]` 之间。
