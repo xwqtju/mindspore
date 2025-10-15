@@ -331,7 +331,7 @@ void GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph) {
   std::vector<bool> value_node_forward_output_flags;
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
-    (void)value_node_ref_count_list.emplace_back(SIZE_MAX);
+    (void)value_node_ref_count_list.emplace_back(UINT32_MAX);
     (void)value_node_forward_output_flags.emplace_back(false);
   }
   graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count_list));

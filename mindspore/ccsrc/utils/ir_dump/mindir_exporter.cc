@@ -1720,10 +1720,14 @@ bool IrExportBuilder::SetScalarToAttributeProtoForInt_irs(const ValuePtr &value,
     attr_proto->add_ints(value->cast<UInt16ImmPtr>()->value());
   } else if (value->isa<UInt32Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT32);
+    MS_LOG(WARNING) << "UInt32Imm SET 1";
     attr_proto->add_ints(value->cast<UInt32ImmPtr>()->value());
+    MS_LOG(WARNING) << "UInt32Imm SET 2";
   } else if (value->isa<UInt64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT64);
-    attr_proto->add_ints(SizeToInt(value->cast<UInt64ImmPtr>()->value()));
+    MS_LOG(WARNING) << "UInt64Imm UlongToLong SET 1";
+    attr_proto->add_ints(UlongToLong(value->cast<UInt64ImmPtr>()->value()));
+    MS_LOG(WARNING) << "UInt64Imm UlongToLong SET 2";
   } else {
     return false;
   }

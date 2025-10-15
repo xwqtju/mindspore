@@ -17,9 +17,10 @@ test compile cache with kernel packet range.
 """
 import numpy as np
 import mindspore as ms
-from mindspore import context, ops, nn, Tensor
+from mindspore import context, ops, nn, Tensor, jit
 
 
+@jit(backend="ms_backend")
 class RangeNet(nn.Cell):
     def __init__(self):
         super().__init__()
@@ -40,6 +41,5 @@ def run_simple_reshape_net():
 
 
 if __name__ == "__main__":
-    context.set_context(mode=context.GRAPH_MODE)
     context.set_context(jit_config={"jit_level": "O1"})
     run_simple_reshape_net()
