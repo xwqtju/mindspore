@@ -38,6 +38,7 @@
 #include "tools/profiler/profiling.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/graph_optimizer.h"
+#include "plugin/ascend/graph_optimizer/gpto/gpto.h"
 #include "plugin/ascend/graph_optimizer/pass/backend_common_unify_mindir.h"
 #include "plugin/ascend/graph_optimizer/pass/enhancer/eliminate_maketuple_getitem.h"
 #include "plugin/ascend/graph_optimizer/pass/format_type/deal_ref_output.h"
@@ -274,10 +275,12 @@ void AscendAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   after_inline_pm->AddPass(std::make_shared<InsertPreFetchDepend>());
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {
-    after_inline_pm->AddPass(std::make_shared<OverlapGradReduce>());
+  if (!gpto::IsPassDisableForGPTO()) {
+    if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {
+      after_inline_pm->AddPass(std::make_shared<OverlapGradReduce>());
+    }
+    after_inline_pm->AddPass(std::make_shared<Overlap1b1f>());
   }
-  after_inline_pm->AddPass(std::make_shared<Overlap1b1f>());
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   PROF_END(AscendAfterInlineOptimize);
