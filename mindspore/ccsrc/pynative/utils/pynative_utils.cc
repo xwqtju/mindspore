@@ -52,6 +52,7 @@
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "include/common/utils/storage_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -351,6 +352,10 @@ tensor::TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_c
   const auto &tensor = StubNodeToTensor(v);
   MS_EXCEPTION_IF_NULL(tensor);
   if (!need_contiguous || tensor->storage_info() == nullptr) {
+    return tensor;
+  }
+  const auto &storage_info = tensor->storage_info();
+  if (storage_info->storage_offset == 0 && storage_info->is_contiguous) {
     return tensor;
   }
 
@@ -654,6 +659,9 @@ std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
 std::string PyParser::BuildPyObjectInputTypeString(PyObject *obj) {
   if (tensor::IsPyObjectTensorPy(obj)) {
     return "Tensor";
+  }
+  if (IsPyObjectStoragePy(obj)) {
+    return "Storage";
   }
   // bool must before int, because bool is a special int
   if (PyBool_Check(obj)) {
