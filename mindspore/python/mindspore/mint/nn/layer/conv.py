@@ -365,7 +365,7 @@ class Conv2d(_Conv):
         in_channels (int): Number of channels in the input image.
         out_channels (int): Number of channels produced by the convolution.
         kernel_size (Union[int, tuple[int], list[int]]): Specifies the height and width of the 2D convolution kernel.
-            The data type is an integer or a tuple/list of two integers. An integer represents  a square convolution 
+            The data type is an integer or a tuple/list of two integers. An integer represents a square convolution 
             kernel. A tuple/list of two integers represents the height
             and width of the convolution kernel respectively.
         stride (Union[int, tuple[int], list[int]], optional): The movement stride of the 2D convolution kernel.
