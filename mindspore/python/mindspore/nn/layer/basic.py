@@ -1331,9 +1331,8 @@ class UnfoldExt(Cell):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, nn
-        >>> input = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
-        >>> unfold = nn.UnfoldExt(kernel_size=3, dilation=1, stride=1)
+        >>> input = mindspore.tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
+        >>> unfold = mindspore.mint.nn.UnfoldExt(kernel_size=3, dilation=1, stride=1)
         >>> output = unfold(input)
         >>> print(output.shape)
         (4, 36, 900)
