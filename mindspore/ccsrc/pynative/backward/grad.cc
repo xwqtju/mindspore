@@ -320,11 +320,11 @@ void InsertCheckForLastGrad(ValuePtr grads) {
   auto last_grad = GetLastGradTensor(grads);
   if (last_grad != nullptr) {
     MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register silent check for last gradient";
-    kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([checker, last_grad]() {
+    kernel::pyboost::PyBoostUtils::DispatchRun([checker, last_grad]() {
       auto dout = mindspore::runtime::ValueConverter::ToTensor(last_grad);
       const char kNameLastGradOp[] = "last_gradient";
       checker->DoSilentCheck(kNameLastGradOp, "", dout);
-    }));
+    });
   }
 }
 
@@ -337,14 +337,14 @@ void RegBackpropStageHook(bool is_in_bprop) {
   if (is_in_bprop) {
     checker->ClearCheckObjects();
   }
-  auto task = std::make_shared<runtime::PyBoostDeviceTask>([checker, is_in_bprop]() {
-    auto launch_task = std::make_shared<runtime::DeviceLaunchTask>([checker, is_in_bprop]() {
+  auto task = std::make_unique<runtime::PyBoostDeviceTask>([checker, is_in_bprop]() {
+    auto launch_task = std::make_unique<runtime::DeviceLaunchTask>([checker, is_in_bprop]() {
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Execute backprop calculation " << (is_in_bprop ? "start" : "finish");
       checker->SetBackProp(is_in_bprop);
     });
-    runtime::Pipeline::Get().launch_stage()->Push(launch_task);
+    runtime::Pipeline::Get().launch_stage()->Push(std::move(launch_task));
   });
-  runtime::OpExecutor::GetInstance().PushOpRunTask(task);
+  runtime::OpExecutor::GetInstance().PushOpRunTask(std::move(task));
 }
 
 void AsyncClearEngine(const std::shared_ptr<autograd::AutoDiff> &engine) {
@@ -352,7 +352,7 @@ void AsyncClearEngine(const std::shared_ptr<autograd::AutoDiff> &engine) {
   const auto &forward_executor = pynative_executor->forward_executor();
   if (forward_executor->enable_async()) {
     auto task = [engine]() { engine->Clear(); };
-    runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(std::move(task)));
+    runtime::Pipeline::Get().bprop_stage()->Push(std::make_unique<BpropTask>(std::move(task)));
   } else {
     engine->Clear();
   }
@@ -1210,7 +1210,7 @@ void GradExecutor::SaveDynamicInputsCells(const py::object &obj, const py::args 
 }
 
 void GradExecutor::DispatchGradQueueTask(std::function<void(void)> &&task) const {
-  runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(task));
+  runtime::Pipeline::Get().bprop_stage()->Push(std::make_unique<BpropTask>(task));
 }
 
 void GradExecutor::QueueFinalCallback(std::function<void()> callback) const {

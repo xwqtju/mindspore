@@ -110,7 +110,7 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
   op->ProfileTrackerTask();
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, &op_name, args...]() {
+  PyBoostUtils::DispatchRun([op, &op_name, args...]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     constexpr bool is_inplace_lambda = sizeof...(InplaceIndices) > 0;
@@ -141,7 +141,7 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
     if (ret != 0) {
       MS_LOG(EXCEPTION) << "Launch op plugin kernel failed, op name: " << op_name << ", return code: " << ret;
     }
-  }));
+  });
   op->ProfileTrackerInput(args...);
   op->ProfileTrackerOutput(outputs);
   MS_LOG(DEBUG) << op_name << " op plugin kernel call end";
