@@ -36,7 +36,7 @@ from mindspore.ops.operations.manually_defined._inner import TensorReport
 import mindspore
 import mindspore.common.dtype as mstype
 from mindspore import runtime
-from mindspore._c_expression import set_is_arf
+from mindspore._c_expression import set_is_arf, set_is_hot_switch, get_reboot_type
 
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
@@ -183,6 +183,11 @@ def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
     _rebuild_world_group()
     _rebuild_sub_group()
     set_is_arf(True)
+    # if get_reboot_type() == 'arf':
+    #     set_is_arf(True)
+    # else:
+    #     logger.warning(f">>> hot switch")
+    #     set_is_hot_switch(True)
     logger.warning(f"try to pre launch send recv before real launch")
     _pre_launch_send_recv(context.get_context('device_id'))
     logger.warning(f"Pre launch send recv before real launch end")
