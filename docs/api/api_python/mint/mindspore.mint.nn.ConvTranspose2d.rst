@@ -5,12 +5,12 @@ mindspore.mint.nn.ConvTranspose2d
 
     将2D转置卷积运算应用于由多个输入平面组成的输入图像。
 
-    这个模块可以看作是Conv2d相对于其输入的梯度。它也被称为分数跨步卷积或反卷积（尽管它不是实际的反卷积操作，其不是计算卷积的真逆函数）。
+    该模块执行的是二维转置卷积运算。在神经网络的误差反向传播中，它恰好对应于计算Conv2d层对其输入的梯度，因此也被形象地称为分数跨步卷积或反卷积。注意，它并非卷积的数学逆运算。
 
     所有参数中的 `kernel_size`， `stride`， `padding`， `output_padding` 可以为：
 
-    - 单个整数 -- 在这种情况下，该值同时被用于H和W维度
-    - 一个由两个整数组成的tuple -- 在这种情况下，第一个整数用于H维度，第二个整数用于W维度。
+    - 单个整数 -- 此时，该值同时被用于H和W维度
+    - 一个由两个整数组成的tuple -- 此时，第一个整数用于H维度，第二个整数用于W维度。
 
     .. warning::
         - 这是一个实验性API，后续可能修改或删除。
@@ -37,10 +37,10 @@ mindspore.mint.nn.ConvTranspose2d
           如果 `bias` 为True，则其值从分布 :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})` 中采样得到，其中 :math:`k = \frac{groups}{C_\text{out} * \prod_{i=0}^{1}\text{kernel_size}[i]}`
 
     输入：
-        - **input** (Tensor) - Tensor，其shape为 :math:`(N, C_{in}, H_{in}, W_{in})` 或 :math:`(C_{in}, H_{in}, W_{in})` 。
+        - **input** (Tensor) - :math:`(N, C_{in}, H_{in}, W_{in})` 或 :math:`(C_{in}, H_{in}, W_{in})` 。
 
     输出：
-        Tensor， shape为 :math:`(N, C_{out}, H_{out}, W_{out})` 或 :math:`(C_{out}, H_{out}, W_{out})` ，其中：
+        - **output** (Tensor) - :math:`(N, C_{out}, H_{out}, W_{out})` 或 :math:`(C_{out}, H_{out}, W_{out})` ，其中：
 
         .. math::
             H_{out} = (H_{in} - 1) \times \text{stride}[0] - 2 \times \text{padding}[0] + \text{dilation}[0]
