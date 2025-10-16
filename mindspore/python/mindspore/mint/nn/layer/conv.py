@@ -525,11 +525,11 @@ class Conv3d(_Conv):
     r"""
     3D convolution layer.
 
-    Applies a 3D convolution over an input tensor. The input tensor is typically of
+    Applies a 3D convolution over an input signal composed of several input planes. The input tensor is typically of
     shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`, where :math:`N` is batch size, :math:`C`
     is channel number, :math:`D, H, W` are the depth, height and width of the feature graph, respectively.
 
-    The output is calculated based on formula:
+    Calculate according to the following formula:
 
     .. math::
 
@@ -542,16 +542,13 @@ class Conv3d(_Conv):
 
     Here are the indices' meanings:
 
-    - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`,
-      where :math:`N` is the batch size of the input.
+    - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`.
 
     - :math:`j` corresponds to the output channel, the range is :math:`[0, C_{out}-1]`,
-      where :math:`C_{out}` is the number of
-      output channels, which is also equal to the number of kernels.
+      :math:`C_{out}` is equal to the number of kernels.
 
     - :math:`k` corresponds to the input channel, the range is :math:`[0, C_{in}-1]`,
-      where :math:`C_{in}` is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernels.
+      :math:`C_{in}` is equal to the number of channels in the convolutional kernels.
 
     Therefore, in the above formula, :math:`{bias}(C_{\text{out}_j})` represents the bias of the :math:`j`-th
     output channel, :math:`{weight}(C_{\text{out}_j}, k)` represents the slice of the :math:`j`-th convolutional
@@ -576,15 +573,15 @@ class Conv3d(_Conv):
         It is only supported on Atlas A2 Training Series Products.
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv3d layer.
-        out_channels (int): The channel number of the output tensor of the Conv3d layer.
+        in_channels (int): Number of channels in the input image.
+        out_channels (int): Number of channels produced by the convolution.
         kernel_size (Union[int, tuple[int], list[int]]): Specifies the depth, height and width of the 3D convolution
-            kernel. The data type is an integer or a tuple/list of three integers. An integer represents the depth,
-            height and width of the convolution kernel. A tuple/list of three integers represents the depth, height
+            kernel. The data type is an integer or a tuple/list of three integers. An integer represents a Cube convolution 
+            kernel. A tuple/list of three integers represents the depth, height
             and width of the convolution kernel respectively.
         stride (Union[int, tuple[int], list[int]], optional): The movement stride of the 3D convolution kernel.
             The data type is an integer or a tuple/list of three integers. An integer represents the movement step size
-            in both height and width directions. A tuple/list of three integers represents the movement step size in the
+            in any directions. A tuple/list of three integers represents the movement step size in the
             depth, height and width directions respectively. Default: ``1`` .
         padding (Union[int, tuple[int], list[int], str], optional): The number of padding
             on the depth, height and width directions of the input.
@@ -625,14 +622,14 @@ class Conv3d(_Conv):
           :math:`(C_{out})`. If bias is False, this will be None.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` \
+        - **input** (Tensor) - :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` \
           or :math:`(C_{in}, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
+        - **Output** (Tensor) - :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
         or :math:`(C_{out}, D_{out}, H_{out}, W_{out})`.
 
-        padding is ``"same"``:
+        - padding is ``"same"``:
 
         .. math::
             \begin{array}{ll} \\
@@ -641,7 +638,7 @@ class Conv3d(_Conv):
                 W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
             \end{array}
 
-        padding is ``"valid"``:
+        - padding is ``"valid"``:
 
         .. math::
             \begin{array}{ll} \\
@@ -653,7 +650,7 @@ class Conv3d(_Conv):
                 {\text{stride[2]}}} \right \rfloor + 1 \\
             \end{array}
 
-        padding is int or tuple/list:
+        - padding is int or tuple/list:
 
         .. math::
             \begin{array}{ll} \\
@@ -666,8 +663,6 @@ class Conv3d(_Conv):
             \end{array}
 
     Raises:
-        TypeError: If `in_channels`, `out_channels` or `groups` is not an int.
-        TypeError: If `kernel_size`, `stride` or `dilation` is neither an int nor a tuple/list.
         ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `padding` is less than 0.
 
@@ -676,10 +671,9 @@ class Conv3d(_Conv):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
         >>> import numpy as np
-        >>> net = mint.nn.Conv3d(120, 10, 4)
-        >>> x = Tensor(np.ones([1, 120, 10, 23, 34]), mindspore.float32)
+        >>> net = mindspore.mint.nn.Conv3d(120, 10, 4)
+        >>> x = mindspore.tensor(np.ones([1, 120, 10, 23, 34]), mindspore.float32)
         >>> output = net(x).shape
         >>> print(output)
         (1, 10, 7, 20, 31)
