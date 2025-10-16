@@ -254,6 +254,19 @@ class DoTransPrimitiveFunctionEvaluator final : public TransitionPrimEvaluator {
   PrimitivePtr prim_;
 };
 
+class CellFuncEvaluator final : public TransitionPrimEvaluator {
+ public:
+  explicit CellFuncEvaluator(const PrimitivePtr primitive)
+      : TransitionPrimEvaluator("CellFuncEvaluator"), prim_(primitive) {}
+  ~CellFuncEvaluator() override = default;
+  MS_DECLARE_PARENT(CellFuncEvaluator, TransitionPrimEvaluator)
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override;
+
+ private:
+  PrimitivePtr prim_;
+};
+
 class PrimInstanceEvaluator final : public TransitionPrimEvaluator {
  public:
   explicit PrimInstanceEvaluator(const std::string &prim_name, const AnfNodePtr node)
@@ -333,6 +346,69 @@ class PyExecuteEvaluator final : public TransitionPrimEvaluator {
   MS_DECLARE_PARENT(PyExecuteEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
+};
+
+struct EvaluatorDepth {
+  size_t j_evaluator_depth{0};
+  size_t cell_func_evaluator_depth{0};
+};
+
+class EvaluatorStack {
+ public:
+  static EvaluatorStack &GetInstance() {
+    static EvaluatorStack instance;
+    return instance;
+  }
+
+  void EnterEvaluator(const EvaluatorPtr &evaluator) {
+    evaluator_stack_.push_back(evaluator);
+    if (evaluator->isa<JEvaluator>()) {
+      ++evaluator_depth_.j_evaluator_depth;
+    } else if (evaluator->isa<CellFuncEvaluator>()) {
+      ++evaluator_depth_.cell_func_evaluator_depth;
+    } else {
+      MS_LOG(EXCEPTION) << "Unexpected evaluator type";
+    }
+  }
+  void ExitEvaluator() {
+    if (evaluator_stack_.empty()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Evaluator stack is empty";
+    }
+    const auto &evaluator = evaluator_stack_.back();
+    evaluator_stack_.pop_back();
+    if (evaluator->isa<JEvaluator>()) {
+      --evaluator_depth_.j_evaluator_depth;
+    } else if (evaluator->isa<CellFuncEvaluator>()) {
+      --evaluator_depth_.cell_func_evaluator_depth;
+    } else {
+      MS_LOG(EXCEPTION) << "Unexpected evaluator type";
+    }
+  }
+
+  EvaluatorPtr GetCurEvaluator() {
+    if (evaluator_stack_.empty()) {
+      return nullptr;
+    }
+    return evaluator_stack_.back();
+  }
+
+  EvaluatorDepth &GetEvaluatorDepth() { return evaluator_depth_; }
+
+  EvaluatorStack(const EvaluatorStack &) = delete;
+  EvaluatorStack &operator=(const EvaluatorStack &) = delete;
+
+ private:
+  EvaluatorStack() = default;
+  ~EvaluatorStack() = default;
+
+  std::vector<EvaluatorPtr> evaluator_stack_;
+  EvaluatorDepth evaluator_depth_;
+};
+
+class EvaluatorScope {
+ public:
+  explicit EvaluatorScope(EvaluatorPtr evaluator) { EvaluatorStack::GetInstance().EnterEvaluator(evaluator); }
+  ~EvaluatorScope() { EvaluatorStack::GetInstance().ExitEvaluator(); }
 };
 
 bool IsInWhiteList(const PrimitivePtr &primitive);

@@ -827,6 +827,8 @@ void JEvaluator::AddHooksForPrimalFunc(const AbstractBasePtrList &args_abs_list)
 
 EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                               const AnfNodeConfigPtr &out_conf) {
+  EvaluatorScope j_scope(shared_from_base<Evaluator>());
+
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);

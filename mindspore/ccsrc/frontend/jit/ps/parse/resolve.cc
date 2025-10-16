@@ -438,6 +438,23 @@ AnfNodePtr Resolver::ConvertObjectToNode(const AnfNodePtr &origin_node, const py
   return output;
 }
 
+namespace {
+void HandleResolvedCNode(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
+  if (IsValueNode<FuncGraph>(node)) {
+    auto fg = GetValueNode<FuncGraphPtr>(node);
+    manager->AddFuncGraph(fg);
+    return;
+  }
+
+  if (node->isa<CNode>()) {
+    const auto &cnode = node->cast<CNodePtr>();
+    for (size_t idx = 0; idx < cnode->size(); ++idx) {
+      HandleResolvedCNode(manager, cnode->input(idx));
+    }
+  }
+}
+}  // namespace
+
 // Resolve the python obj, and if the resolved node is valuenode with graphs, add the graphs to manager.
 AnfNodePtr Resolver::ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, const py::object &obj,
                                                   const AnfNodePtr &node) {
@@ -466,6 +483,8 @@ AnfNodePtr Resolver::ResolveObjectAndAddToManager(const FuncGraphManagerPtr &man
     }
     manager->AddFuncGraph(new_fg);
   }
+
+  HandleResolvedCNode(manager, resolved_node);
 
   // If the constant node is constant of vector of graph, add graph to manager.
   auto new_node = HandleConstValueNode(resolved_node, node->func_graph(), manager);
@@ -510,6 +529,34 @@ bool ContainsParameter(const py::object &obj) {
   return false;
 }
 
+namespace {
+
+AnfNodePtr ApplyHSDPHooks(const FuncGraphPtr func_graph, const ParameterPtr &param_node) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(param_node);
+  if (!param_node->has_default()) {
+    MS_LOG(EXCEPTION) << "param " << param_node->ToString() << " has no default value";
+  }
+  auto default_param = param_node->default_param_raw()->cast<tensor::TensorPyWrapperPtr>();
+  auto param_obj = default_param->GetTensorWrapper();
+
+  auto hsdp_net = python_adapter::GetPyObjAttr(param_obj, "hsdp_net");
+  if (py::isinstance<py::none>(hsdp_net)) {
+    return param_node;
+  }
+
+  ValuePtr hsdp_net_fg = nullptr;
+  bool succ = parse::ConvertData(hsdp_net, &hsdp_net_fg);
+  if (!succ) {
+    MS_LOG(EXCEPTION) << "Convert hsdp_net failed, hsdp_net: " << py::str(hsdp_net);
+  }
+
+  auto hsdp_net_node = func_graph->NewCNodeAfter(param_node, {NewValueNode(hsdp_net_fg), param_node});
+  return hsdp_net_node;
+}
+
+}  // namespace
+
 bool Resolver::ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node,
                                    bool is_element_obj) {
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -531,6 +578,12 @@ bool Resolver::ResolveObjectToNode(const AnfNodePtr &origin_node, const py::obje
     }
     MS_LOG(DEBUG) << "Add param graph:" << func_graph->ToString() << ", " << param->DebugString();
     *node = param;
+
+    func_graph->EraseUnusedNodeInOrder(origin_node);
+    // auto origin_cnode = origin_node->cast<CNodePtr>();
+    // MS_EXCEPTION_IF_NULL(origin_cnode);
+    // func_graph->NewCNodeInFront(origin_cnode->inputs());
+
     return true;
   }
   if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj) || py::hasattr(obj, "__parameter_tuple__")) {
@@ -1274,6 +1327,13 @@ AnfNodePtr Resolver::ResolveParameterObj(const FuncGraphPtr &func_graph, const p
     }
   }
   func_graph->add_parameter_obj_node(para_node);
+
+  // Do not cache hooked parameter, as it is needed by HSDP.
+  const auto &evaluator_depth = abstract::EvaluatorStack::GetInstance().GetEvaluatorDepth();
+  if (evaluator_depth.j_evaluator_depth != 0) {
+    return ApplyHSDPHooks(func_graph, para_node);
+  }
+
   return para_node;
 }
 

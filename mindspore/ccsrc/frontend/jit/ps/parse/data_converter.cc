@@ -446,6 +446,7 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
 
   auto class_type = ConvertPrimitiveClassType(obj);
   if (class_type != nullptr) {
+    // TODO: Add recompute HERE?
     return class_type;
   }
   py::object adapter_obj = obj;
@@ -463,7 +464,13 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
     prim_adapter->set_attached_primitive(primitive);
   }
 
+  const auto &evaluator_depth = abstract::EvaluatorStack::GetInstance().GetEvaluatorDepth();
+  if (evaluator_depth.cell_func_evaluator_depth != 0) {
+    primitive->set_attr(kAttrRecompute, MakeValue(true));
+  }
+
   if (use_signature) {
+    // TODO: Add recompute for DoSignaturePrimitive?
     return std::make_shared<prim::DoSignaturePrimitive>(primitive->name(), primitive);
   }
   return primitive;
