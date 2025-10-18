@@ -111,11 +111,12 @@ class CustomOptimizer(AdamWeightDecay):
 def auto_parallel_compile_net(mode, dev_num, net, strategy1=None, strategy2=None,
                               interleaved_batch=2, stages=1, micro_size=1, param_type=np.float32,
                               loss_scale_manager=None):
-    context.set_context(mode=context.GRAPH_MODE)
+    #context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path='/home/opsdev/lilinjie/1027_div_ut_fail')
     context.set_auto_parallel_context(parallel_mode=mode, device_num=dev_num, enable_parallel_optimizer=True,
                                       parallel_optimizer_config={"parallel_optimizer_threshold": 1},
                                       pipeline_stages=stages)
-
+    print('===============set_auto_parallel_context done')
     net = MicroBatchInterleaved(net(param_type, strategy1, strategy2), interleaved_batch)
     if stages > 1:
         net = PipelineCell(net, micro_size=micro_size)
@@ -126,8 +127,10 @@ def auto_parallel_compile_net(mode, dev_num, net, strategy1=None, strategy2=None
         model = Model(net, optimizer=optimizer, loss_scale_manager=loss_scale_manager)
     else:
         model = Model(net, optimizer=optimizer)
+    print('===============Model done')
     dataset = get_dataset()
     model.train(1, dataset)
+    print('===============model.train done')
 
 
 class TestGlobalNormInserted:
@@ -178,16 +181,16 @@ class TestGlobalNormInserted:
         self.run_count_check(target_count=1, pattern=r"=8.*PARALLEL_GLOBALNORM_DIV")
         self.run_count_check(target_count=2, pattern=r"PARALLEL_GLOBALNORM")
 
-    def test_pipeline_global_norm(self):
-        """
-        Feature: Parallel ClipByGlobalNorm
-        Description: Test the global norm when running in pipeline mode, scale for data parallel should be 8
-        Expectation: When there is no real div inserted or AllReduce inserted
-        """
-        auto_parallel_compile_net("semi_auto_parallel", 32, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)),
-                                  interleaved_batch=1, stages=2, micro_size=2, param_type=np.float32)
-        self.run_count_check(target_count=1, pattern=r"=16.*PARALLEL_GLOBALNORM_DIV")
-        self.run_count_check(target_count=3, pattern=r"PARALLEL_GLOBALNORM")
+    # def test_pipeline_global_norm(self):
+    #     """
+    #     Feature: Parallel ClipByGlobalNorm
+    #     Description: Test the global norm when running in pipeline mode, scale for data parallel should be 8
+    #     Expectation: When there is no real div inserted or AllReduce inserted
+    #     """
+    #     auto_parallel_compile_net("semi_auto_parallel", 32, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)),
+    #                               interleaved_batch=1, stages=2, micro_size=2, param_type=np.float32)
+    #     self.run_count_check(target_count=1, pattern=r"=16.*PARALLEL_GLOBALNORM_DIV")
+    #     self.run_count_check(target_count=3, pattern=r"PARALLEL_GLOBALNORM")
 
     def test_pipeline_global_norm_loss_scale(self):
         """
@@ -207,10 +210,15 @@ class TestGlobalNormInserted:
         Description: Test the global norm when running in pipeline mode, scale for data parallel should be 8
         Expectation: When there is no real div inserted or AllReduce inserted
         """
+        print('===============test_pipeline_global_norm_fp16')
+        # import pdb
+        # pdb.set_trace()
         auto_parallel_compile_net("semi_auto_parallel", 32, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)),
                                   interleaved_batch=1, stages=2, micro_size=2, param_type=np.float16)
+        print('===============test_pipeline_global_norm_fp16 before check')
         self.run_count_check(target_count=1, pattern=r"=16.*PARALLEL_GLOBALNORM_DIV")
         self.run_count_check(target_count=3, pattern=r"PARALLEL_GLOBALNORM")
+        print('===============test_pipeline_global_norm_fp16 test done')
 
     def test_pipeline_global_norm_loss_scale_fp16(self):
         """

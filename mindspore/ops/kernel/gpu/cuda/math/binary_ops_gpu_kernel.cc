@@ -16,6 +16,10 @@
 
 #include "kernel/gpu/cuda/math/binary_ops_gpu_kernel.h"
 #include <memory>
+#include <map>
+#include <string>
+#include <vector>
+#include <utility>
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "kernel/gpu/cuda/math/broadcast_public.h"

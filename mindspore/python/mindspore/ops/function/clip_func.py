@@ -356,7 +356,15 @@ def _get_square_sum(x):
 
 @apply_global_norm.register("Tensor", "Tensor", "Tensor")
 def _apply_global_norm(clip_norm, global_norm, x):
+    r"""
+    pass
+    """
+    # x: float16; clip_norm, global_norm 都是shape为（1，）的float32
     x_dtype = F.dtype(x)
+    print('===============x_dtype', x_dtype)
+    print('===============clip_norm', clip_norm)
+    print('===============global_norm', global_norm)
+    print('===============x', x)
     x = x * clip_norm / global_norm
     x = F.cast(x, x_dtype)
     return x
@@ -387,7 +395,7 @@ class _ClipByGlobalNorm(Cell):
         Validator.check_number("clip_norm", clip_norm, 0.0, Validator.GT, self.cls_name)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
-
+        print('===============self.clip_norm', self.clip_norm) ## [1.0]
     def construct(self, x):
         square_sum = self.hyper_map(get_square_sum, x)
         global_norm = F.sqrt(F.addn(square_sum))

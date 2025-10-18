@@ -23,7 +23,52 @@ from mindspore.ops import operations as P
 from mindspore.ops.auto_generate.gen_ops_prim import SubExt
 from mindspore.ops.vm_impl_registry import vm_impl_registry as vm_impl_getters
 from .vm_interface import vm
-from mindspore.ops.auto_generate.gen_ops_prim import AddExt
+from mindspore.ops.auto_generate.gen_ops_prim import AddExt, Muls
+
+promotion_rule = {
+    (mstype.uint8, mstype.uint16): mstype.uint16,
+    (mstype.uint8, mstype.uint32): mstype.uint32,
+    (mstype.uint8, mstype.uint64): mstype.uint64,
+    (mstype.uint16, mstype.uint32): mstype.uint32,
+    (mstype.uint16, mstype.uint64): mstype.uint64,
+    (mstype.uint32, mstype.uint64): mstype.uint64,
+    (mstype.uint64, mstype.int8): mstype.float64,
+    (mstype.uint64, mstype.int16): mstype.float64,
+    (mstype.uint64, mstype.int32): mstype.float64,
+    (mstype.uint64, mstype.int64): mstype.float64,
+    (mstype.int8, mstype.int16): mstype.int16,
+    (mstype.int8, mstype.int32): mstype.int32,
+    (mstype.int8, mstype.int64): mstype.int64,
+    (mstype.int16, mstype.int32): mstype.int32,
+    (mstype.int16, mstype.int64): mstype.int64,
+    (mstype.int32, mstype.int64): mstype.int64,
+    (mstype.int8, mstype.float16): mstype.float16,
+    (mstype.int8, mstype.float32): mstype.float32,
+    (mstype.int8, mstype.float64): mstype.float64,
+    (mstype.int16, mstype.float16): mstype.float16,
+    (mstype.int16, mstype.float32): mstype.float32,
+    (mstype.int16, mstype.float64): mstype.float64,
+    (mstype.int32, mstype.float16): mstype.float16,
+    (mstype.int32, mstype.float32): mstype.float32,
+    (mstype.int32, mstype.float64): mstype.float64,
+    (mstype.int64, mstype.float16): mstype.float16,
+    (mstype.int64, mstype.float32): mstype.float32,
+    (mstype.int64, mstype.float64): mstype.float64,
+    (mstype.float16, mstype.float32): mstype.float32,
+    (mstype.float16, mstype.float64): mstype.float64,
+    (mstype.float32, mstype.float64): mstype.float64,
+    (mstype.bool_, mstype.uint8): mstype.uint8,
+    (mstype.bool_, mstype.uint16): mstype.uint16,
+    (mstype.bool_, mstype.uint32): mstype.uint32,
+    (mstype.bool_, mstype.uint64): mstype.uint64,
+    (mstype.bool_, mstype.int8): mstype.int8,
+    (mstype.bool_, mstype.int16): mstype.int16,
+    (mstype.bool_, mstype.int32): mstype.int32,
+    (mstype.bool_, mstype.int64): mstype.int64,
+    (mstype.bool_, mstype.float16): mstype.float16,
+    (mstype.bool_, mstype.float32): mstype.float32,
+    (mstype.bool_, mstype.float64): mstype.float64,
+}
 
 
 # pylint: disable=unused-argument
@@ -191,11 +236,40 @@ def vm_impl_mul(self):
     """Generate vm_impl function for Mul."""
 
     def vm_impl(x, y):
+        # x_dtype = x.dtype
+        # y_dtype = y.dtype
+        # x_np = x.asnumpy()
+        # y_np = y.asnumpy()
+        # if x_dtype != y_dtype:
+        #     key = (x_dtype, y_dtype)
+        #     if key not in promotion_rule:
+        #         key = (y_dtype, x_dtype)
+
+        #     if key in promotion_rule:
+        #         promoted_type = promotion_rule[key]
+        #         np_type = mstype._dtype_to_nptype(promoted_type)
+        #         x_np = x_np.astype(np_type)
+        #         y_np = y_np.astype(np_type)
+        # print('===============x_np', x_np, type(x_np))
+        # print('===============y_np', y_np, type(y_np))
+        # return Tensor(x_np * y_np)
         x = x.asnumpy()
         y = y.asnumpy()
-        ## 暂时规避vm impl中int64和int32的转换问题
         out = x * y
-        return Tensor(out.astype(np.int64))
+        # import pdb
+        # pdb.set_trace()
+        return Tensor(out)
+    return vm_impl
+
+
+@vm_impl_getters.register(Muls)
+def vm_impl_muls(self):
+    """Generate vm_impl function for Muls."""
+
+    def vm_impl(x, y):
+        x = x.asnumpy()
+        out = x * y
+        return Tensor(np.array(out, x.dtype))
 
     return vm_impl
 

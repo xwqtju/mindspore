@@ -16,6 +16,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 #include "infer/ops_func_impl/mul.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"

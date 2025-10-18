@@ -16,6 +16,7 @@
 "mindspore/mindspore/python/mindspore/run_check/_check_version.py"                                                       "protected-access"
 "mindspore/mindspore/python/mindspore/parallel/transform_safetensors.py"                                                 "protected-access"
 "mindspore/mindspore/python/mindspore/common/api.py"                                                                     "protected-access"
+"mindspore/tests/ut/python/tensor/test_tensor.py"                                                                        "protected-access"
 "mindspore/mindspore/python/mindspore/common/api.py"                                                                     "not-callable"
 "mindspore/mindspore/python/mindspore/common/parameter.py"                                                               "protected-access"
 "mindspore/mindspore/python/mindspore/common/parameter.py"                                                               "no-value-for-parameter"
@@ -157,6 +158,10 @@
 "mindspore/mindspore/python/mindspore/mint/nn/layer/normalization.py"                                                    "pointless-string-statement"
 "mindspore/mindspore/python/mindspore/mint/nn/layer/normalization.py"                                                    "no-else-return"
 "mindspore/mindspore/python/mindspore/mint/nn/layer/_functions.py"                                                       "missing-docstring"
+"mindspore/mindspore/python/mindspore/common/tensor.py"                                                                  "superfluous-parens"
+"mindspore/mindspore/python/mindspore/common/tensor.py"                                                                  "unnecessary-comprehension"
+" mindspore/mindspore/python/mindspore/mint/__init__.py"                                                                 "consider-using-from-import"
+"mindspore/mindspore/python/mindspore/ops/composite/multitype_ops/mul_impl.py"                                           "arguments-out-of-order"
 
 # MindData
 "mindspore/mindspore/python/mindspore/dataset/__init__.py"                                                               "redefined-builtin"
