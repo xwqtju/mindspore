@@ -290,7 +290,7 @@ class BatchNorm2d(_BatchNorm):
 
 class BatchNorm3d(_BatchNorm):
     r"""
-    Applies Batch Normalization over a 5D input as described in the paper
+    Batch normalization on five-dimensional input as described in the paper
     `Batch Normalization: Accelerating Deep Network Training by Reducing
     Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_ .
 
@@ -324,11 +324,9 @@ class BatchNorm3d(_BatchNorm):
         - **input** (Tensor) - The input with shape :math:`(N, C, D, H, W)`.
 
     Outputs:
-        Tensor, has the same type and shape as `input`.
+        - **output** (Tensor) - has the same type and shape as `input`.
 
     Raises:
-        TypeError: If `num_features` is not an int number.
-        TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
 
     Supported Platforms:
@@ -336,14 +334,13 @@ class BatchNorm3d(_BatchNorm):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
-        >>> input_x = mindspore.Tensor([0.1, 0.9, 1.2, 2.3])
+        >>> input_x = mindspore.tensor([0.1, 0.9, 1.2, 2.3])
         >>> input_x = input_x.reshape((1, 2, 1, 1, 2))
-        >>> net = mint.nn.BatchNorm3d(2)
+        >>> net = mindspore.mint.nn.BatchNorm3d(2)
         >>> output = net(input_x)
         >>> print(output)
-        [[[[[0.0999995  0.89999545]]]
-          [[[1.1999941  2.2999885 ]]]]]
+        [[[[[-0.9999688   0.99996865]]]
+          [[[-0.9999833   0.9999831 ]]]]]
     """
 
     def _check_input_dim(self, input):
