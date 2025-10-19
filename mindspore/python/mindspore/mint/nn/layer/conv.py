@@ -884,7 +884,7 @@ class ConvTranspose2d(_ConvTranspose):
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
+        >>> import mindspore
         >>> # With square kernels and equal stride
         >>> m = mindspore.mint.nn.ConvTranspose2d(16, 33, 3, stride=2)
         >>> # non-square kernels and unequal stride and with padding
