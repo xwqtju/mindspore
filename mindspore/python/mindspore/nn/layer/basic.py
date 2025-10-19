@@ -1359,10 +1359,10 @@ class Fold(Cell):
         ``Ascend``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
+        >>> import numpy as np
         >>> fold = mindspore.nn.Fold([8, 8], [2, 2], [2, 2], [2, 2], [2, 2])
-        >>> input = mindspore.tensor(input_data=np.random.rand(16, 64, 25), dtype=mstype.float32)
+        >>> input = mindspore.tensor(input_data=np.random.rand(16, 64, 25), dtype=mindspore.dtype.float32)
         >>> output = fold(input)
         >>> print(output.shape)
         (16, 16, 8, 8)
