@@ -170,7 +170,7 @@ class BatchNorm1d(_BatchNorm):
         This API does not support Dynamic Rank.
 
     Args:
-        num_features (int): `C` from an expected input of shape :math:`(N, C, L)`.
+        num_features (int): `C` from :math:`(N, C, L)`.
         eps (float, optional): a value added to the denominator for numerical stability.
             Default: ``1e-5`` .
         momentum (float, optional): the value used for the running_mean and running_var
@@ -184,16 +184,14 @@ class BatchNorm1d(_BatchNorm):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
 
     Inputs:
-        - **input** (Tensor) - The input with shape :math:`(N, C)` or :math:`(N, C, L)`,
+        - **input** (Tensor) - :math:`(N, C)` or :math:`(N, C, L)`,
           where :math:`N` means batch, :math:`C` means the number of feature or the number of channel,
           and :math:`L` is the length of sequence.
 
     Outputs:
-        Tensor, has the same type and shape as `input`.
+        - **output** (Tensor) - has the same type and shape as `input`.
 
     Raises:
-        TypeError: If `num_features` is not an int number.
-        TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
 
     Supported Platforms:
@@ -201,13 +199,12 @@ class BatchNorm1d(_BatchNorm):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
-        >>> input_x = mindspore.Tensor([[0.7, 0.5, 0.5, 0.6], [0.5, 0.4, 0.6, 0.9]])
-        >>> net = mint.nn.BatchNorm1d(4)
+        >>> input_x = mindspore.tensor([[0.7, 0.5, 0.5, 0.6], [0.5, 0.4, 0.6, 0.9]])
+        >>> net = mindspore_mint.nn.BatchNorm1d(4)
         >>> output = net(input_x)
         >>> print(output)
-        [[0.6999965  0.4999975  0.4999975  0.59999704]
-         [0.4999975  0.399998   0.59999704 0.89999545]]
+        [[ 0.99950075  0.9980011  -0.9980068  -0.9997783 ]
+        [-0.9995012  -0.99799967  0.9980068   0.9997778 ]]
     """
 
     def _check_input_dim(self, input):
