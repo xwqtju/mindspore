@@ -3,7 +3,7 @@ mindspore.nn.LayerNorm
 
 .. py:class:: mindspore.nn.LayerNorm(normalized_shape, begin_norm_axis=-1, begin_params_axis=-1, gamma_init='ones', beta_init='zeros', epsilon=1e-7, dtype=mstype.float32)
 
-    在mini-batch输入上应用层归一化（Layer Normalization）。
+    对输入的mini-batch进行层归一化（Layer Normalization）。
 
     层归一化在递归神经网络中被广泛的应用。适用单个训练用例的mini-batch输入上应用归一化，详见论文 `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_ 。
 
@@ -26,9 +26,4 @@ mindspore.nn.LayerNorm
         - **x** (Tensor) - `x` 的shape为 :math:`(x_1, x_2, ..., x_R)` ， `input_shape[begin_norm_axis:]` 等于 `normalized_shape` 。
 
     输出：
-        Tensor，归一化后的Tensor，shape和数据类型与 `x` 相同。
-
-    异常：
-        - **TypeError** - `normalized_shape` 既不是list也不是tuple。
-        - **TypeError** - `begin_norm_axis` 或 `begin_params_axis` 不是int。
-        - **TypeError** - `epsilon` 不是float。
+        - **output** (Tensor) - 归一化后的Tensor，shape和数据类型与 `x` 相同。
