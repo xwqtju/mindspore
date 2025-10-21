@@ -133,6 +133,41 @@ def test_autograd_saved_tensor_inplace_detach():
         ms.grad(inter_fn, grad_position=(0, 1))(x, y)
 
 
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_autograd_saved_tensor_op_output_no_cycle():
+    """
+    Features: Saved Tensor.
+    Description: Test that saving operator outputs does not cause circular references
+                 even when the backward node is not executed.
+    Expectation: All hooks are released normally and no circular references occur.
+    """
+    record = []
+
+    class RecordHook:
+        def __call__(self, unused_grad):
+            return
+
+        def __del__(self):
+            record.append(0)
+
+    def scope():
+        def forward_fn(x):
+            x1 = ops.relu(x)  # save output tensor
+            x1.register_hook(RecordHook())
+            x2 = x * x  # not save output tensor
+            x2.register_hook(RecordHook())
+            return x
+
+        input_x = ms.mint.rand(100, 100)
+        ms.value_and_grad(forward_fn, grad_position=0)(input_x)
+
+    scope()
+    assert record == [0, 0]
+
+
 def pack_to_cpu(x):
     return x.to('CPU')
 
