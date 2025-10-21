@@ -196,7 +196,7 @@ ValuePtr CreateSavedValue(const ValuePtr &input, bool is_output, size_t seq_nr, 
   if (input->isa<tensor::Tensor>()) {
     auto tensor = input->cast<tensor::TensorPtr>();
     if (!tensor->used_in_bprop_graph()) {
-      return input;
+      return is_output ? CommonUtils::ShallowCopyAndDetach(tensor) : tensor;
     }
     return std::make_shared<SavedTensor>(tensor, is_output, is_view_inplace, seq_nr);
   }
@@ -210,8 +210,12 @@ ValuePtr CreateSavedValue(const ValuePtr &input, bool is_output, size_t seq_nr, 
     }
 
     auto tensor_0 = values[0]->cast<tensor::TensorPtr>();
-    if (tensor_0 == nullptr || !tensor_0->used_in_bprop_graph()) {
+    if (tensor_0 == nullptr) {
       return input;
+    }
+
+    if (!tensor_0->used_in_bprop_graph()) {
+      return is_output ? CommonUtils::ShallowCopyAndDetach(input) : input;
     }
 
     ValuePtrList res;
