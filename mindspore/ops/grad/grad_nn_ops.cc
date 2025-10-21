@@ -3831,9 +3831,7 @@ REG_BPROP_BUILDER("SpeedFusionAttention").SetBody((BODYFUNC(ib) {
   auto softmax_max = ib->TupleGetItem(out, i1);
   auto softmax_sum = ib->TupleGetItem(out, i2);
   auto softmax_out = ib->TupleGetItem(out, i3);
-  auto seed = ib->TupleGetItem(out, i4);
-  auto offset = ib->TupleGetItem(out, i5);
-  auto numels = ib->TupleGetItem(out, i6);
+  auto numels = ib->TupleGetItem(out, i4);
   auto dy = ib->TupleGetItem(dout, i0);
 
   auto ret = ib->Emit("SpeedFusionAttentionGrad", {query,
@@ -3854,8 +3852,8 @@ REG_BPROP_BUILDER("SpeedFusionAttention").SetBody((BODYFUNC(ib) {
                                                    pre_tokens,
                                                    next_tokens,
                                                    inner_precise,
-                                                   seed,
-                                                   offset,
+                                                   seed_in,
+                                                   offset_in,
                                                    numels,
                                                    prefix,
                                                    actual_seq_qlen,

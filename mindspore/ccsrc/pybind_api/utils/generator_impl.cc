@@ -55,7 +55,7 @@ GeneratorImpl::GeneratorImpl(const py::handle &seed_param, const py::handle &off
 }
 
 py::object GeneratorImpl::output() const {
-  return py::make_tuple(tensor::PackTensorToPyObject(seed_), tensor::PackTensorToPyObject(offset_), tensor::PackTensorToPyObject(state_));
+  return py::make_tuple(*seed_data_, *offset_data_, tensor::PackTensorToPyObject(state_));
 }
 
 py::object GeneratorImpl::set_state(const py::handle &state) {
@@ -88,12 +88,10 @@ py::object GeneratorImpl::step(const py::handle &step_py) {
   TensorCheck(step_tensor, ParamTypeId, 1, "Step");
   auto step_val = *static_cast<param_type *>(step_tensor->cpu()->data_c());
 
-  auto old_offset = std::make_shared<tensor::Tensor>(ParamTypeId, ShapeVector({1}))->cpu();
-  auto old_offset_data = static_cast<param_type*>(old_offset->data_c());
+  auto old_offset = *offset_data_;
   runtime::Pipeline::Get().WaitAll();
-  *old_offset_data = *offset_data_;
   *offset_data_ += step_val;
-  return py::make_tuple(tensor::PackTensorToPyObject(seed_), tensor::PackTensorToPyObject(old_offset), tensor::PackTensorToPyObject(state_));
+  return py::make_tuple(*seed_data_, old_offset, tensor::PackTensorToPyObject(state_));
 }
 
 py::object GeneratorImpl::manual_seed(const py::handle &seed) {
