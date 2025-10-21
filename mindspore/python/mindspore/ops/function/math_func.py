@@ -6832,8 +6832,8 @@ def amin_ext(input, dim=(), keepdim=False):
         input (Tensor): The input tensor.
         dim (Union[int, tuple(int), list(int)], optional): Specify the dimension for computation,
             the value should be within `[-len(input.shape), len(input.shape) - 1]`,
-            when the `dim` is `()`, all dimensions are reduced, default: ``()``.
-        keepdim (bool, optional): Whether the output tensor retains the dimension `dim`, default: ``False``.
+            when the `dim` is `()`, all dimensions are reduced, default ``()``.
+        keepdim (bool, optional): Whether the output tensor retains the dimension `dim`, default ``False``.
 
     Returns:
         Tensor, has same type as `input`, and the shape changes according to the values of `dim` and `keepdim`.
@@ -6856,12 +6856,12 @@ def amin_ext(input, dim=(), keepdim=False):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> x = mindspore.tensor(np.random.randn(3, 4, 5, 6), mindspore.float32)
+        >>> x = mindspore.tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> output = mindspore.ops.function.math_func.amin_ext(x, 1, keepdim=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
-        >>> # case 1: Reduces a dimension by the minimum value of all elements in the dimension.
+        >>> # case 1: Reduce a dimension by the minimum value of all elements in the dimension.
         >>> x = mindspore.tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]),
@@ -6871,19 +6871,19 @@ def amin_ext(input, dim=(), keepdim=False):
         1.0
         >>> print(output.shape)
         ()
-        >>> # case 2: Reduces a dimension along axis 0.
+        >>> # case 2: Reduce a dimension along axis 0.
         >>> output = mindspore.ops.function.math_func.amin_ext(x, 0, True)
         >>> print(output)
         [[[1. 1. 1. 1. 1. 1.]
           [2. 2. 2. 2. 2. 2.]
           [3. 3. 3. 3. 3. 3.]]]
-        >>> # case 3: Reduces a dimension along axis 1.
+        >>> # case 3: Reduce a dimension along axis 1.
         >>> output = mindspore.ops.function.math_func.amin_ext(x, 1, True)
         >>> print(output)
         [[[1. 1. 1. 1. 1. 1.]]
          [[4. 4. 4. 4. 4. 4.]]
          [[7. 7. 7. 7. 7. 7.]]]
-        >>> # case 4: Reduces a dimension along axis 2.
+        >>> # case 4: Reduce a dimension along axis 2.
         >>> output = mindspore.ops.function.math_func.amin_ext(x, 2, True)
         >>> print(output)
         [[[1.]

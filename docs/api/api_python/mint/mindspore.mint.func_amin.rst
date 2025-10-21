@@ -11,7 +11,7 @@ mindspore.mint.amin
     参数：
         - **input** (Tensor) - 输入tensor。
         - **dim** (Union[int, tuple(int), list(int)], 可选) - 指定计算维度，数值在 `[-len(input.shape), len(input.shape) - 1]` 之间，
-          输入为 `()` 时计算所有元素，默认值： ``()``。
+          输入为 `()` 时计算所有元素，默认 ``()``。
         - **keepdim** (bool, 可选) - 输出tensor是否保留维度 `dim`，默认 ``False``。
 
     返回：
