@@ -1332,7 +1332,7 @@ class UnfoldExt(Cell):
         >>> import mindspore
         >>> import numpy as np
         >>> input = mindspore.tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
-        >>> unfold = mindspore.mint.nn.UnfoldExt(kernel_size=3, dilation=1, stride=1)
+        >>> unfold = mindspore.nn.UnfoldExt(kernel_size=3, dilation=1, stride=1)
         >>> output = unfold(input)
         >>> print(output.shape)
         (4, 36, 900)
