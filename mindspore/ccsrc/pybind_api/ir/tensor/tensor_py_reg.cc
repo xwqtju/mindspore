@@ -573,6 +573,13 @@ extern int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
   self->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
   self->value.SetInitFinished(true);
+
+  constexpr auto kFallback = "__fallback__";
+  if (PyObject_HasAttrString(obj, kFallback)) {
+    MS_LOG(DEBUG) << "Set fallback flag to " << tensor->ToString();
+    tensor->set_has_fallback(true);
+  }
+
   return 0;
   HANDLE_MS_EXCEPTION_RET_FAIL_END
 }
