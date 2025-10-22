@@ -255,7 +255,7 @@ class BatchNorm2d(_BatchNorm):
         - **input** (Tensor) - :math:`(N, C, H, W)`.
 
     Outputs:
-        - **output** (Tensor) - , has the same type and shape as `input`.
+        - **output** (Tensor) - has the same type and shape as `input`.
 
     Raises:
         ValueError: If `num_features` is less than 1.
