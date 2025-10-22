@@ -1190,6 +1190,73 @@ class PixelShuffle(Cell):
         return F.pixel_shuffle(input, self.upscale_factor)
 
 
+class CosineEmbeddingLoss(Cell):
+    r"""
+    CosineEmbeddingLoss creates a criterion to measure the similarity between two tensors using cosine distance.
+
+    Given two tensors :math:`x1`, :math:`x2`, and a Tensor label :math:`y`
+    (positive samples use 1 and negative samples use -1), the formula is as follows:
+
+    .. math::
+        loss(x_1, x_2, y) = \begin{cases}
+        1-cos(x_1, x_2), & \text{if } y = 1\\
+        \max(0, cos(x_1, x_2)-margin), & \text{if } y = -1\\
+        \end{cases}
+
+    Args:
+        margin (float, optional): A tuning factor used in the negative-sample branch,
+            which should be in [-1.0, 1.0]. Default: ``0.0`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'`` : no reduction will be applied.
+            - ``'mean'`` : compute and return the mean of elements in the output.
+            - ``'sum'`` : the output elements will be summed.
+
+    Inputs:
+        - **input1** (Tensor) - Tensor of shape :math:`(N, D)` or :math:`(D)` ,
+          where :math:`N` is the batch size and :math:`D` is the embedding dimension.
+        - **input2** (Tensor) - Tensor of shape :math:`(N, D)` or :math:`(D)` , which has same dtype as `input1`,
+          and its shape should be the same as `input1` or broadcastable to the shape of `input1`.
+        - **target** (Tensor) - Tensor of shape :math:`(N)` or :math:`()` , contains value 1 or -1.
+
+    Outputs:
+        Tensor or Scalar, if `reduction` is ``"none"``, its shape is the same as `target`.
+        Otherwise, a scalar value will be returned.
+
+    Raises:
+        ValueError: If `reduction` is not ``"none"``, ``"mean"`` or ``"sum"``.
+        ValueError: If `margin` is not in the range [-1.0, 1.0].
+        ValueError: If the shapes of `input1` and `input2` do not match.
+        ValueError: If the shape of `target` does not match `input1` and `input2`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import mint
+        >>> input1 = ms.Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), ms.float32)
+        >>> input2 = ms.Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), ms.float32)
+        >>> target = ms.Tensor(np.array([1, -1]), ms.int32)
+        >>> cosine_embedding_loss = mint.nn.CosineEmbeddingLoss()
+        >>> output = cosine_embedding_loss(input1, input2, target)
+        >>> print(output)
+        0.0003425479
+    """
+
+    def __init__(self, margin=0.0, reduction='mean'):
+        """Initialize CosineEmbeddingLoss"""
+        super(CosineEmbeddingLoss, self).__init__()
+        self.margin = margin
+        self.reduction = reduction
+
+    def construct(self, input1, input2, target):
+        return F.cosine_embedding_loss(input1, input2, target, self.margin,
+                                       self.reduction)
+
+
 __all__ = [
     # 1
     'BCEWithLogitsLoss',
@@ -1461,4 +1528,5 @@ __all__ = [
     'BatchNorm3d',
     'UpsamplingNearest2d',
     'UpsamplingBilinear2d',
+    'CosineEmbeddingLoss',
 ]
