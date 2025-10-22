@@ -200,7 +200,7 @@ class BatchNorm1d(_BatchNorm):
     Examples:
         >>> import mindspore
         >>> input_x = mindspore.tensor([[0.7, 0.5, 0.5, 0.6], [0.5, 0.4, 0.6, 0.9]])
-        >>> net = mindspore_mint.nn.BatchNorm1d(4)
+        >>> net = mindspore.mint.nn.BatchNorm1d(4)
         >>> output = net(input_x)
         >>> print(output)
         [[ 0.99950075  0.9980011  -0.9980068  -0.9997783 ]
