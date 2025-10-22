@@ -68,33 +68,33 @@ mindspore.mint.nn.Conv2d
     输出：
         - **Output** (Tensor) - :math:`(N, C_{out}, H_{out}, W_{out})` 或者 :math:`(C_{out}, H_{out}, W_{out})` 。
 
-        - padding为 ``"same"`` 时：
+          - padding为 ``"same"`` 时：
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[0]}}} \right \rceil \\
-                W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[1]}}} \right \rceil \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[0]}}} \right \rceil \\
+                    W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[1]}}} \right \rceil \\
+                \end{array}
 
-        - padding为 ``"valid"`` 时：
+          - padding为 ``"valid"`` 时：
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) - 1}
-                {\text{stride[0]}}} \right \rfloor + 1 \\
-                W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) - 1}
-                {\text{stride[1]}}} \right \rfloor + 1 \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) - 1}
+                    {\text{stride[0]}}} \right \rfloor + 1 \\
+                    W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) - 1}
+                    {\text{stride[1]}}} \right \rfloor + 1 \\
+                \end{array}
 
-        - padding为int或tuple/list时：
+          - padding为int或tuple/list时：
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lfloor{\frac{H_{in} + 2 \times padding[0] - \text{dilation[0]} \times
-                (\text{kernel_size[0]} - 1) - 1}{\text{stride[0]}}} \right \rfloor + 1 \\
-                W_{out} = \left \lfloor{\frac{W_{in} + 2 \times padding[1] - \text{dilation[1]} \times
-                (\text{kernel_size[1]} - 1) - 1}{\text{stride[1]}}} \right \rfloor + 1 \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \left \lfloor{\frac{H_{in} + 2 \times padding[0] - \text{dilation[0]} \times
+                    (\text{kernel_size[0]} - 1) - 1}{\text{stride[0]}}} \right \rfloor + 1 \\
+                    W_{out} = \left \lfloor{\frac{W_{in} + 2 \times padding[1] - \text{dilation[1]} \times
+                    (\text{kernel_size[1]} - 1) - 1}{\text{stride[1]}}} \right \rfloor + 1 \\
+                \end{array}
 
     异常：
         - **ValueError** - 输入特征图的大小与参数应满足输出公式，以确保输出特征图大小为正，否则会报错。
