@@ -626,7 +626,7 @@ class Conv3d(_Conv):
           or :math:`(C_{in}, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        - **Output** (Tensor) - :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
+        - **output** (Tensor) - :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
         or :math:`(C_{out}, D_{out}, H_{out}, W_{out})`.
 
         - padding is ``"same"``:
