@@ -28,7 +28,7 @@ mindspore.mint.nn.BatchNorm2d
         - **input** (Tensor) - :math:`(N, C, H, W)` 。
 
     输出：
-        - **output** (Tensor) - ，类型和shape与 `input` 一致。
+        - **output** (Tensor) - 类型和shape与 `input` 一致。
 
     异常：
         - **ValueError** - `num_features` 小于1。
