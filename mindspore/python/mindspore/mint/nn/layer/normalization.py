@@ -221,7 +221,7 @@ class BatchNorm1d(_BatchNorm):
 
 class BatchNorm2d(_BatchNorm):
     r"""
-    Batch normalize the four-dimensional inputs as described in the paper
+    Perform batch normalization on four-dimensional inputs as described in the paper
     `Batch Normalization: Accelerating Deep Network Training by Reducing
     Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_ .
 
