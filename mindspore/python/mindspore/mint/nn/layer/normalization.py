@@ -290,7 +290,7 @@ class BatchNorm2d(_BatchNorm):
 
 class BatchNorm3d(_BatchNorm):
     r"""
-    Batch normalization on five-dimensional input as described in the paper
+    Perform batch normalization on five-dimensional input. as described in the paper
     `Batch Normalization: Accelerating Deep Network Training by Reducing
     Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_ .
 
