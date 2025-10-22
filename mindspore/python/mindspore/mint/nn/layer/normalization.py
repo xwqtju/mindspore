@@ -307,7 +307,7 @@ class BatchNorm3d(_BatchNorm):
         This API does not support Dynamic Rank.
 
     Args:
-        num_features (int): `C` from an expected input of shape :math:`(N, C, D, H, W)`.
+        num_features (int): the `C` value in :math:`(N, C, D, H, W)`.
         eps (float, optional): a value added to the denominator for numerical stability.
             Default: ``1e-5`` .
         momentum (float, optional): the value used for the running_mean and running_var
