@@ -138,3 +138,52 @@ def test_dlpack_shared_memory():
     b = from_dlpack(ms_dlpack)
     a[0] = 100
     assert np.allclose(a.asnumpy(), b.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_cpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_dlpack_cpu_tensor_conversion():
+    """
+    Feature: test dlpack for cpu tensor
+    Description: test from_dlpack and to_dlpack for cpu tensor conversion
+    Expectation: success
+    """
+    ms.set_context(device_target="CPU")
+    x = Tensor(np.array([1, 2, 3]), ms.float32)
+    x_ptr = x.data_ptr()
+    dlpack_x = to_dlpack(x)
+    y = from_dlpack(dlpack_x)
+    y_ptr = y.data_ptr()
+    assert x_ptr == y_ptr
+    assert np.allclose(x.asnumpy(), y.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_cpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize("dtype", [ms.int8, ms.int16, ms.int32, ms.int64, ms.float16, ms.float32, ms.float64])
+def test_dlpack_cpu_different_types(dtype):
+    """
+    Feature: test dlpack for cpu tensor with different data types
+    Description: test from_dlpack and to_dlpack for cpu tensor with various data types
+    Expectation: success
+    """
+    ms.set_context(device_target="CPU")
+    ms_tensor = Tensor(np.array([1, 1, 0]), dtype)
+    ms_dlpack = to_dlpack(ms_tensor)
+    ms_tensor_from_ms_pack = from_dlpack(ms_dlpack)
+    assert np.allclose(ms_tensor.asnumpy(), ms_tensor_from_ms_pack.asnumpy())
+    assert ms_tensor.data_ptr() == ms_tensor_from_ms_pack.data_ptr()
+
+
+@arg_mark(plat_marks=['platform_cpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_dlpack_cpu_shared_memory():
+    """
+    Feature: test dlpack for cpu tensor shared memory
+    Description: test if from_dlpack shares memory with the original cpu tensor
+    Expectation: success
+    """
+    ms.set_context(device_target="CPU")
+    a = Tensor(np.array([1, 2, 3]), ms.float32)
+    ms_dlpack = to_dlpack(a)
+    b = from_dlpack(ms_dlpack)
+    a[0] = 100
+    assert np.allclose(a.asnumpy(), b.asnumpy())
+    assert a.data_ptr() == b.data_ptr()
