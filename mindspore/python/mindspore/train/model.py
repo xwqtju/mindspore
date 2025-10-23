@@ -929,7 +929,10 @@ class Model:
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                            "Begin waiting for dataset warmup in model.build().")
                 logger.info("Begin waiting for dataset warmup in model.build() procedure.")
+                from mindspore.profiler import mstx
+                range_id_dataset_warmup = mstx.range_start(message="dataset_warmup", domain="slow_start")
                 self._waiting_for_dataset_warmup_ready(train_dataset)
+                mstx.range_end(range_id=range_id_dataset_warmup, domain="slow_start")
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                            "The dataset warmup was successful in model.build().")
                 logger.info("The dataset warmup was successful in model.build() procedure.")
