@@ -11,7 +11,7 @@ mindspore.mint.histc
     低于最小值和高于最大值的元素将被忽略。
 
     .. warning::
-        如果 `input` 是int64，有效取值在int32范围内，超出范围可能产生精度误差。
+        如果 `input` 是mindspore.int64，有效取值在mindspore.int32范围内，超出范围可能产生精度误差。
 
     参数：
         - **input** (Tensor) - 输入tensor。
