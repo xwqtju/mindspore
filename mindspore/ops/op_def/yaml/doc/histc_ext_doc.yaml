@@ -17,7 +17,7 @@ histc_ext:
         max (int, float, optional): The upper end of the range (inclusive). Default ``0``.
 
     Returns:
-        A 1-D Tensor of shape :math:`(bins,)`, with the same dtype as `input`.
+        A 1-D Tensor of shape :math:`(bins, )`, with the same dtype as `input`.
 
     Raises:
         ValueError: If `min` > `max`.
