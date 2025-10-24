@@ -40,9 +40,9 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
-#include "include/common/runtime_conf/runtime_env.h"
-#include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_env.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_memory_adapter.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/common/thread_pool.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "utils/numa_interface.h"

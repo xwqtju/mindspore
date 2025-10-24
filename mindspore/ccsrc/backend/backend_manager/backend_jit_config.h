@@ -22,6 +22,7 @@
 #include <nlohmann/json.hpp>
 #include "utils/phase.h"
 #include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 #include "backend/backend_manager/visible.h"
 
 namespace mindspore {
