@@ -16,14 +16,18 @@
 
 from collections import OrderedDict
 from types import MethodType
+import weakref
+import uuid
+from collections import defaultdict
 from mindspore import log as logger
 from mindspore.nn.cell import Cell
 from mindspore.common.tensor import Tensor
 from mindspore import ops
 from mindspore.ops.composite import GradOperation
 from mindspore.common._register_for_recompute import recompute_registry
-from mindspore.common.api import _pynative_executor, _no_grad, _run_in_jit
+from mindspore.common.api import _pynative_executor, _no_grad, _run_in_jit, saved_tensors_hooks
 from mindspore.common.generator import get_rng_state, set_rng_state
+from mindspore.common._grad_function import _Function
 from mindspore.train.amp import AmpDecorator
 from mindspore._c_expression.amp import get_curr_amp_strategy
 
@@ -40,6 +44,94 @@ class _WrapCell(Cell):
 
     def construct(self, *args, **kwargs):
         return self.function(*args, **kwargs)
+
+
+class InputsSaver(_Function):
+    @staticmethod
+    def forward(ctx, *args):
+        tensor_idx, tensors = zip(*[(idx, t) for idx, t in enumerate(args) if isinstance(t, Tensor)])
+        idx2tensoridx = {idx: saved_tensor_idx for saved_tensor_idx, idx in enumerate(tensor_idx)}
+        new_args = [None if isinstance(arg, Tensor) else arg for arg in args]
+
+        def recover_inputs(saved_inputs):
+            res = []
+            for index, t in enumerate(new_args):
+                if index in tensor_idx:
+                    res.append(saved_inputs[idx2tensoridx[index]])
+                else:
+                    res.append(t)
+            return res[1:]
+        ctx.recover_inputs = recover_inputs
+        ctx.save_for_backward(*tensors)
+        return ops.stop_gradient(args[0])
+
+    @staticmethod
+    def backward(ctx, *grad_outputs):
+        raise RuntimeError("InputsSaver backward function should not be called.")
+
+
+class RecomputeState:
+    def __init__(self, recompute_fn):
+        self.input_node = None
+        self.recompute_fn = recompute_fn
+        self.placeholders = []
+        self.placeholder_counter = defaultdict(int)
+        self.recomputed_data = defaultdict(weakref.WeakKeyDictionary)
+        self.is_recomputed = defaultdict(bool)
+
+
+class _PlaceHolder:
+    def __init__(self):
+        pass
+
+
+class _create_placeholder_hook(saved_tensors_hooks):
+    def __init__(self, state: RecomputeState):
+        def pack(x):
+            holder = _PlaceHolder()
+            state.placeholders.append(weakref.ref(holder))
+            return holder
+
+        def unpack(holder):
+            engine_id = _pynative_executor.get_current_autodiff_engine_id()
+            if engine_id == -1:
+                engine_id = int(uuid.uuid4())
+            if not state.is_recomputed[engine_id]:
+                ctx = state.input_node._grad_node
+                new_inputs = ctx.recover_inputs(ctx.saved_tensors)
+                prev_grad_flag = _pynative_executor.grad_flag()
+                _pynative_executor.set_grad_flag(True)
+                with _recomputation_hook(weakref.ref(state), engine_id):
+                    state.recompute_fn(*new_inputs)
+                _pynative_executor.set_grad_flag(prev_grad_flag)
+                state.is_recomputed[engine_id] = True
+            if state.recomputed_data[engine_id].get(holder, default=None) is None:
+                raise RuntimeError("Unpack is being triggered for a tensor, make sure to do this only once!")
+            val = state.recomputed_data[engine_id][holder]
+            state.recomputed_data[engine_id].pop(holder)
+            return val
+        super().__init__(pack, unpack)
+
+
+class _recomputation_hook(saved_tensors_hooks):
+    def __init__(self, weak_state, engine_id):
+        def pack(x):
+            x = ops.stop_gradient(x) if x._requires_grad else x
+            state = weak_state()
+            assert state is not None
+            current_idx = state.placeholder_counter[engine_id]
+            state.placeholder_counter[engine_id] += 1
+            if current_idx >= len(state.placeholders):
+               raise RuntimeError('This forward function contains non-determinism and is non-reentrant, '
+                                  'which cannot be recomputed.')
+            placeholder = state.placeholders[current_idx]()
+            if placeholder is not None:
+                state.recomputed_data[engine_id][placeholder] = x
+            return x
+
+        def unpack(x):
+            return x
+        super().__init__(pack, unpack)
 
 
 class _RecomputeCell(Cell):
@@ -150,7 +242,7 @@ def _check_input_args_validate(block, args, kwargs):
     :return:
     """
     if not (any([isinstance(arg, Tensor) for arg in args]) or \
-        any([isinstance(arg, Tensor) for arg in kwargs.values()])):
+            any([isinstance(arg, Tensor) for arg in kwargs.values()])):
         logger.warning("None of the inputs of function are tensors, which not need use recompute!")
     for arg in args:
         if isinstance(arg, (tuple, list)):
@@ -207,9 +299,9 @@ def _detach_input(input_arg):
     return input_arg
 
 
-def _check_validation(block):
-    if not isinstance(block, Cell):
-        raise TypeError("Recompute function now only support block which inherited from Cell!")
+def _check_validation(block, use_reentrant):
+    if not isinstance(block, Cell) and use_reentrant:
+        raise TypeError("Recompute function now only support block which inherited from Cell when use_reentrant=True!")
 
 
 def recompute(block, *args, **kwargs):
@@ -261,20 +353,63 @@ def recompute(block, *args, **kwargs):
           [[2. 4.]
            [4. 8.]]]]
     """
-
-    _check_validation(block)
+    use_reentrant = kwargs.pop('use_reentrant', True)
+    output_recompute = kwargs.pop('output_recompute', False)
+    if output_recompute:
+        use_reentrant = False
+    _check_validation(block, use_reentrant)
     if _run_in_jit():  # @jit.cond: True
         return ops.recompute_block(block)(*args, **kwargs)
-    return _RecomputeCell(block)(*args, **kwargs)
+    if use_reentrant:
+        return _RecomputeCell(block)(*args, **kwargs)
+    else:
+        return recompute_without_reentrant(block, *args, **kwargs)
 
 
-def recompute_generator(block):
+def recompute_without_reentrant(block, *args, **kwargs):
+    save_rng_state = kwargs.pop("save_rng_state", True)
+    pre_rng_state = get_rng_state()
+    amp_strategy = get_curr_amp_strategy()
+
+    def recompute_function(*inputs):
+        kwargs, *args = inputs
+        cur_rng_state = get_rng_state()
+        if save_rng_state:
+            set_rng_state(pre_rng_state)
+        prev_grad_flag = _pynative_executor.grad_flag()
+        _pynative_executor.set_grad_flag(True)
+        if amp_strategy:
+            with AmpDecorator(amp_strategy.get_amp_level(), amp_strategy.get_amp_dtype(),
+                              amp_strategy.get_white_list(), amp_strategy.get_black_list()):
+                block(*args, **kwargs)
+        else:
+            block(*args, **kwargs)
+        set_rng_state(cur_rng_state)
+        _pynative_executor.set_grad_flag(prev_grad_flag)
+
+    state = RecomputeState(recompute_function)
+    fake_val = ops.zeros((0,))
+    fake_val.requires_grad_()
+    state.input_node = InputsSaver.apply(fake_val, kwargs, *args)
+    if state.input_node._grad_node is None:
+        return block(*args, **kwargs)
+    with _create_placeholder_hook(state):
+        return block(*args, **kwargs)
+
+
+def recompute_generator(block, use_reentrant=True):
     """
     generator of recompute object.
+    :param use_reentrant:
     :param block:
     :return:
     """
-    return _RecomputeCell(block)
+    if use_reentrant:
+        return _RecomputeCell(block)
+
+    def create_recompute_func(*args, **kwargs):
+        return recompute_without_reentrant(block, *args, **kwargs)
+    return create_recompute_func
 
 
 recompute_registry.register(recompute_generator)

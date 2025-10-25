@@ -15,16 +15,17 @@
 
 import random
 import numpy as np
-
+import pytest
+import weakref
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms as C
 import mindspore.dataset.vision as vision
 import mindspore.nn as nn
 import mindspore.ops.functional as F
-
+from mindspore.common._grad_function import _Function
 from mindspore import Tensor, Parameter
-from mindspore import context
+from mindspore import context, hal, jit
 from mindspore import ParameterTuple
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
@@ -34,6 +35,7 @@ from mindspore.nn.wrap.cell_wrapper import WithLossCell
 from mindspore import ops
 from mindspore import recompute
 from tests.mark_utils import arg_mark
+
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
@@ -266,7 +268,7 @@ def cell_hook_function(cell_id, grad_input, grad_output):
 
 class ResNet(nn.Cell):
 
-    def __init__(self, block, num_classes=100, batch_size=32):
+    def __init__(self, block, num_classes=100, batch_size=32, use_reentrant=True, output_recompute=False):
         super(ResNet, self).__init__()
         self.batch_size = batch_size
         self.num_classes = num_classes
@@ -278,11 +280,11 @@ class ResNet(nn.Cell):
         self.maxpool = P.MaxPoolWithArgmax(kernel_size=3, strides=2, pad_mode="SAME")
 
         self.layer1 = MakeLayer0(block, in_channels=64, out_channels=256, stride=1)
-        self.layer1.recompute()
+        self.layer1.recompute(use_reentrant=use_reentrant, output_recompute=output_recompute)
         self.layer1.register_backward_hook(cell_hook_function)
         self.layer2 = MakeLayer1(block, in_channels=256, out_channels=512, stride=2)
         self.layer3 = MakeLayer2(block, in_channels=512, out_channels=1024, stride=2)
-        self.layer3.recompute()
+        self.layer3.recompute(use_reentrant=use_reentrant, output_recompute=output_recompute)
         self.layer3.to_float(mstype.float16)
         self.layer4 = MakeLayer3(block, in_channels=1024, out_channels=2048, stride=2)
 
@@ -308,8 +310,8 @@ class ResNet(nn.Cell):
         return x
 
 
-def resnet50(batch_size, num_classes):
-    return ResNet(ResidualBlock, num_classes, batch_size)
+def resnet50(batch_size, num_classes, use_reentrant, recompute_output):
+    return ResNet(ResidualBlock, num_classes, batch_size, use_reentrant, recompute_output)
 
 
 def create_dataset(repeat_num=1, training=True, batch_size=32):
@@ -389,7 +391,12 @@ class GradWrap(Cell):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_pynative_resnet50_recompute_with_hook_and_mixed_precision():
+@pytest.mark.parametrize("use_reentrant, recompute_output", [
+    (True, True),
+    (False, True),
+    (False, False),
+])
+def test_pynative_resnet50_recompute_with_hook_and_mixed_precision(use_reentrant, recompute_output):
     """
     Feature: Recompute with block, and set mix precision and backward hook
     Description: Each block is set recompute by the cell recompute api.
@@ -399,7 +406,7 @@ def test_pynative_resnet50_recompute_with_hook_and_mixed_precision():
 
     batch_size = 32
     num_classes = 10
-    net = resnet50(batch_size, num_classes)
+    net = resnet50(batch_size, num_classes, use_reentrant, recompute_output)
     criterion = CrossEntropyLoss()
     optimizer = Momentum(learning_rate=0.01, momentum=0.9,
                          params=filter(lambda x: x.requires_grad, net.get_parameters()))
@@ -437,7 +444,6 @@ class Block(Cell):
         self.batch_matmul2 = P.BatchMatMul()
         self.add = P.Add()
         self.softmax = P.Softmax(-1)
-        self.dropout = P.Dropout(0.9)
         self.expand_dims = P.ExpandDims()
         self.sub = P.Sub()
         self.mul = P.Mul()
@@ -454,31 +460,35 @@ class Block(Cell):
         mul = self.mul(sub, Tensor([-0.0001]))
         add = self.add(mul, batch_matmul1)
         soft_max = self.softmax(add)
-        dropout = self.dropout(soft_max)
         transpose3 = self.transpose3(x, (0, 2, 1, 3))
-        batch_matmul2 = self.batch_matmul2(dropout[0], transpose3)
+        batch_matmul2 = self.batch_matmul2(soft_max, transpose3)
         transpose4 = self.transpose4(batch_matmul2, (0, 2, 1, 3))
         return transpose4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level1',
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_net_normal_recompute():
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_net_normal_recompute(use_reentrant):
     """
     Feature: Recompute with normal block
     Description: Each block is set recompute by the cell recompute api.
     Expectation: Run successfully and the memory usage is reduced.
     """
 
-    class Net(Cell):
-        def __init__(self):
-            super(Net, self).__init__()
+    class RecomputeNet(Cell):
+        def __init__(self, is_recompute):
+            super(RecomputeNet, self).__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
-                b.recompute()
+                if is_recompute:
+                    b.recompute(use_reentrant=use_reentrant)
                 self.blocks.append(b)
 
         def construct(self, x):
@@ -487,10 +497,19 @@ def test_net_normal_recompute():
                 out = self.blocks[i](out)
             return out
 
-    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
-    net = Net()
-    grad_net = ops.GradOperation()(net)
-    grad_net(x)
+    x = Tensor(np.random.rand(8, 128, 16, 32).astype(np.float32))
+    no_recompute_net = RecomputeNet(False)
+    hal.reset_peak_memory_stats()
+    grad_no_recompute_net = ops.GradOperation()(no_recompute_net)
+    grad_x1 = grad_no_recompute_net(x)
+    mem_no_recompute = hal.max_memory_allocated()
+    recompute_net = RecomputeNet(True)
+    hal.reset_peak_memory_stats()
+    grad_recompute_net = ops.GradOperation()(recompute_net)
+    grad_x2 = grad_recompute_net(x)
+    mem_recompute = hal.max_memory_allocated()
+    assert mem_recompute < mem_no_recompute
+    assert np.allclose(grad_x1.asnumpy(), grad_x2.asnumpy(), 0.0001, 0.0001)
 
 
 class OuterBlock(Cell):
@@ -506,7 +525,11 @@ class OuterBlock(Cell):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_net_normal_recompute_function():
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_net_normal_recompute_function(use_reentrant):
     """
     Feature: Recompute function with normal block
     Description: Each block is set recompute by the cell recompute api.
@@ -514,9 +537,10 @@ def test_net_normal_recompute_function():
     """
 
     class Net(Cell):
-        def __init__(self):
+        def __init__(self, is_recompute):
             super(Net, self).__init__()
             self.blocks = nn.CellList()
+            self.is_recompute = is_recompute
             for _ in range(3):
                 b = OuterBlock()
                 self.blocks.append(b)
@@ -524,23 +548,36 @@ def test_net_normal_recompute_function():
         def construct(self, x):
             out = x
             for i in range(3):
-                if i == 0:
-                    out = recompute(self.blocks[i], out)
+                if i == 0 and self.is_recompute:
+                    out = recompute(self.blocks[i], out, use_reentrant=use_reentrant)
                 else:
                     out = self.blocks[i](out)
             return out
 
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
-    net = Net()
-    grad_net = ops.GradOperation()(net)
-    grad_net(x)
+    no_recompute_net = Net(False)
+    hal.reset_peak_memory_stats()
+    grad_no_recompute_net = ops.GradOperation()(no_recompute_net)
+    grad_x1 = grad_no_recompute_net(x)
+    mem_no_recompute = hal.max_memory_allocated()
+    recompute_net = Net(True)
+    hal.reset_peak_memory_stats()
+    grad_recompute_net = ops.GradOperation()(recompute_net)
+    grad_x2 = grad_recompute_net(x)
+    mem_recompute = hal.max_memory_allocated()
+    assert mem_recompute < mem_no_recompute
+    assert np.allclose(grad_x1.asnumpy(), grad_x2.asnumpy(), 0.0001, 0.0001)
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level1',
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_net_normal_recompute_sequential_cell():
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_net_normal_recompute_sequential_cell(use_reentrant):
     """
     Feature: Recompute function with normal block
     Description: Each block is set recompute by the cell recompute api.
@@ -551,7 +588,7 @@ def test_net_normal_recompute_sequential_cell():
         def __init__(self):
             super(Net, self).__init__()
             self.blocks = nn.SequentialCell(OuterBlock(), OuterBlock(), OuterBlock())
-            self.blocks.recompute()
+            self.blocks.recompute(use_reentrant=use_reentrant)
 
         def construct(self, x):
             out = self.blocks(x)
@@ -564,10 +601,14 @@ def test_net_normal_recompute_sequential_cell():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level1',
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_net_normal_recompute_not_tensor_input():
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_net_normal_recompute_not_tensor_input(use_reentrant):
     """
     Feature: Recompute function with normal block
     Description: Each block is set recompute by the cell recompute api.
@@ -578,7 +619,7 @@ def test_net_normal_recompute_not_tensor_input():
         def __init__(self):
             super(Net, self).__init__()
             self.blocks = nn.SequentialCell(OuterBlock(), OuterBlock(), OuterBlock())
-            self.blocks.recompute()
+            self.blocks.recompute(use_reentrant=use_reentrant)
 
         def construct(self, x, y, z):
             out = self.blocks(x)
@@ -603,19 +644,468 @@ def test_net_recompute_not_tensor_input():
     Expectation: Run successfully and the memory usage is reduced.
     """
 
-    class Net(Cell):
+    class WrapBlcok(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super(WrapBlcok, self).__init__()
             self.block = OuterBlock()
-            self.block.recompute()
+
+        def construct(self, x):
+            out = self.block(x['input'])
+            return {"result": out}
+
+    class Net(Cell):
+        def __init__(self, is_recompute):
+            super(Net, self).__init__()
+            self.block = WrapBlcok()
+            if is_recompute:
+                self.block.recompute(use_reentrant=False)
 
         def construct(self, x, y, z):
-            out = self.block(x)
+            out = self.block({"input": x})
             return out
 
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     y = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     z = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
-    net = Net()
+    no_recompute_net = Net(False)
+    no_recompute_grad_net = ops.GradOperation()(no_recompute_net)
+    no_recompute_grad_x = no_recompute_grad_net(x, None, (y, z))
+    recompute_net = Net(True)
+    recompute_grad_net = ops.GradOperation()(recompute_net)
+    recompute_grad_x = recompute_grad_net(x, None, (y, z))
+    assert np.allclose(no_recompute_grad_x.asnumpy(), recompute_grad_x.asnumpy(), 0.0001, 0.0001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_net_multi_call_saved_tensors_custom_function():
+    """
+    Feature: Recompute function
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    count = 0
+
+    class CustomFunction(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            ctx.save_for_backward(x)
+            return x + y
+
+        @staticmethod
+        def backward(ctx, *args):
+            return Tensor(np.ones((8, 128, 16, 32)).astype(np.float32)), \
+                   Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+
+    class CustomNet(nn.Cell):
+        def construct(self, x, y):
+            nonlocal count
+            count += 1
+            return CustomFunction.apply(x, y)
+
+    x = Tensor(np.random.rand(8, 128, 16, 32).astype(np.float32))
+    y = Tensor(np.random.rand(8, 128, 16, 32).astype(np.float32))
+    net = CustomNet()
+    net.recompute(use_reentrant=False)
+    net.set_grad()
+    out = net(x, y)
+    assert count == 1
+    _ = out._grad_node.saved_tensors
+    assert count == 2
+    _ = out._grad_node.saved_tensors
+    assert count == 3
     grad_net = ops.GradOperation()(net)
-    grad_net(x, None, (y, z))
+    _ = grad_net(net)(x, y)
+    assert count == 4
+    with pytest.raises(RuntimeError) as err:
+        _ = out._grad_node.saved_tensors
+    assert "grad node of custom function which ctx has been freed" in str(err.value)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_recompute_hook_execution_count(use_reentrant):
+    """
+    Feature: Recompute function
+    Description: Test hook with recompute
+    Expectation: Run successfully
+    """
+    class SimpleNet(nn.Cell):
+        def __init__(self):
+            super(SimpleNet, self).__init__()
+            self.weight = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="weight")
+
+        def construct(self, x):
+            # 使用权重进行计算
+            return ops.matmul(x, self.weight)
+    net = SimpleNet()
+    hook_call_count = 0
+
+    def test_hook(grad):
+        nonlocal hook_call_count
+        hook_call_count += 1
+        print(f"Hook called! Count: {hook_call_count}")
+        return grad
+
+    net.weight.register_hook(test_hook)
+    net.recompute(use_reentrant=use_reentrant)
+    x = Tensor(np.ones([2, 2]).astype(np.float32))
+    recompute_grad_net = ops.GradOperation(get_by_list=True)(net)
+    _ = recompute_grad_net(x)
+    assert hook_call_count == 1
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_recompute_with_jit_top_cell(use_reentrant):
+    """
+    Feature: Recompute function
+    Description: Test recompute with jit
+    Expectation: Run successfully
+    """
+    class SimpleNetWithJit(nn.Cell):
+        def __init__(self):
+            super(SimpleNetWithJit, self).__init__()
+            self.weight = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="weight")
+
+        @jit
+        def construct(self, x):
+            return ops.matmul(x, self.weight)
+
+    net = SimpleNetWithJit()
+    x = Tensor(np.ones([2, 2]).astype(np.float32))
+    no_recompute_grad_net = ops.GradOperation()(net)
+    no_recompute_grad_x = no_recompute_grad_net(x)
+    net.recompute(use_reentrant=use_reentrant)
+    recompute_grad_net = ops.GradOperation()(net)
+    recompute_grad_x = recompute_grad_net(x)
+    assert np.allclose(no_recompute_grad_x.asnumpy(), recompute_grad_x.asnumpy(), 0.0001, 0.0001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize("use_reentrant", [
+    True,
+    False
+])
+def test_recompute_with_jit_inner_cell(use_reentrant):
+    """
+    Feature: Recompute function
+    Description: Test recompute with jit
+    Expectation: Run successfully
+    """
+    class JitNet(nn.Cell):
+        def __init__(self):
+            super(JitNet, self).__init__()
+            self.weight1 = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="weight")
+
+        @jit
+        def construct(self, x):
+            return ops.matmul(x, self.weight1)
+
+    class WrapNetWithJit(nn.Cell):
+        def __init__(self):
+            super(WrapNetWithJit, self).__init__()
+            self.weight2 = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="weight")
+            self.jit_net = JitNet()
+
+        def construct(self, x):
+            out = self.jit_net(x)
+            return ops.matmul(out, self.weight2)
+
+    net = WrapNetWithJit()
+    x = Tensor(np.ones([2, 2]).astype(np.float32))
+    no_recompute_grad_net = ops.GradOperation()(net)
+    no_recompute_grad_x = no_recompute_grad_net(x)
+    net.recompute(use_reentrant=use_reentrant)
+    recompute_grad_net = ops.GradOperation()(net)
+    recompute_grad_x = recompute_grad_net(x)
+    assert np.allclose(no_recompute_grad_x.asnumpy(), recompute_grad_x.asnumpy(), 0.0001, 0.0001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_tensor_ref_count():
+    """
+    Feature: Recompute function
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    ref_tensors = []
+
+    class CustomFunction(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            clone_y = x.clone()
+            ctx.save_for_backward(x, clone_y)
+            ref_tensors.append(weakref.ref(clone_y))
+            return x + y
+
+        @staticmethod
+        def backward(ctx, *args):
+            _ = ctx.saved_tensors
+            return Tensor(np.ones((8, 128, 16, 32)).astype(np.float32)), \
+                   Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+
+    class CustomNet(nn.Cell):
+        def construct(self, x, y):
+            return CustomFunction.apply(x, y)
+
+    x = Tensor(np.ones([8, 128, 16, 32]).astype(np.float32))
+    y = Tensor(np.ones([8, 128, 16, 32]).astype(np.float32))
+
+    def inner_scope():
+        net = CustomNet()
+        net.recompute(use_reentrant=False)
+        recompute_grad_net = ops.GradOperation()(net)
+        recompute_grad_net(x, y)
+
+    inner_scope()
+    for ref in ref_tensors:
+        assert ref() is None
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_net_normal_recompute_function_with_side_effect():
+    """
+    Feature: Recompute function with side effect forward function
+    Description: test forward function has side effect.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    count = 0
+
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.blocks = nn.CellList()
+            for _ in range(3):
+                b = OuterBlock()
+                self.blocks.append(b)
+
+        def construct(self, x):
+            out = x
+            nonlocal count
+            if count == 0:
+                for i in range(2):
+                    out = self.blocks[i](out)
+            else:
+                for i in range(3):
+                    out = self.blocks[i](out)
+            count += 1
+            return out
+
+    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    recompute_net = Net()
+    recompute_net.recompute(use_reentrant=False)
+    grad_recompute_net = ops.GradOperation()(recompute_net)
+    with pytest.raises(RuntimeError) as err:
+        _ = grad_recompute_net(x)
+    assert "which cannot be recomputed" in str(err.value)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_net_multi_recompute_function():
+    """
+    Feature: Recompute function with side effect forward function
+    Description: test forward function has side effect.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    class Net(Cell):
+        def __init__(self, is_recompute, is_reentrant):
+            super(Net, self).__init__()
+            self.is_recompute = is_recompute
+            self.is_reentrant = is_reentrant
+            self.blocks = nn.CellList()
+            for _ in range(3):
+                b = OuterBlock()
+                self.blocks.append(b)
+
+        def construct(self, x):
+            out = x
+            for i in range(3):
+                if self.is_recompute:
+                    out = recompute(self.blocks[i], out, use_reentrant=self.is_reentrant)
+                else:
+                    out = self.blocks[i](out)
+            return out
+
+    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    no_recompute_net = Net(False, False)
+    hal.reset_peak_memory_stats()
+    grad_no_recompute_net = ops.GradOperation()(no_recompute_net)
+    no_recompute_grad_x = grad_no_recompute_net(x)
+    no_recompute = hal.max_memory_allocated()
+    recompute_net = Net(True, True)
+    hal.reset_peak_memory_stats()
+    grad_recompute_net = ops.GradOperation()(recompute_net)
+    recompute_grad_x = grad_recompute_net(x)
+    reentrant_recompute = hal.max_memory_allocated()
+    assert np.allclose(no_recompute_grad_x.asnumpy(), recompute_grad_x.asnumpy(), 0.0001, 0.0001)
+    recompute_net = Net(True, False)
+    hal.reset_peak_memory_stats()
+    grad_reentrant_recompute_net = ops.GradOperation()(recompute_net)
+    grad_reentrant_recompute_net(x)
+    mem_no_reentrant_recompute = hal.max_memory_allocated()
+    assert mem_no_reentrant_recompute < no_recompute
+    assert reentrant_recompute < no_recompute
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_net_nested_recompute_function():
+    """
+    Feature: Recompute function with side effect forward function
+    Description: test forward function has side effect.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    class CustomFunction(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            ctx.save_for_backward(x)
+            return x + y
+
+        @staticmethod
+        def backward(ctx, *args):
+            return Tensor(np.ones((8, 128, 16, 32)).astype(np.float32)), \
+                   Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+
+    normal_count = 0
+
+    def count_func(x, y):
+        nonlocal normal_count
+        normal_count += 1
+        return x + y, x + y
+
+    def custom_func(x, y):
+        return CustomFunction.apply(x, y)
+
+    class ForwardNet(Cell):
+        def construct(self, x, y):
+            x, y = count_func(x, y)
+            return recompute(custom_func, x, y, use_reentrant=False)
+
+    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    y = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    no_recompute_net = ForwardNet()
+    no_recompute_net.recompute(use_reentrant=False)
+    no_recompute_net.set_grad()
+    res = no_recompute_net(x, y)
+    _ = res._grad_node.saved_tensors
+    assert normal_count == 4
+
+
+import torch
+from torch.utils.checkpoint import checkpoint
+import torch.nn as tnn
+import torch.nn.functional as F
+
+
+
+class TorchBlock(tnn.Module):
+    def __init__(self):
+        super(TorchBlock, self).__init__()
+        self.y = tnn.Parameter(torch.ones(8, 128, 128, dtype=torch.float32)).to("cuda")
+
+    def forward(self, x):
+        transpose1 = x.permute(0, 2, 1, 3)
+        real_div1 = transpose1 / 2.37891
+
+        transpose2 = x.permute(0, 2, 3, 1)
+        real_div2 = transpose2 / 2.37891
+
+        batch_matmul1 = torch.matmul(real_div1, real_div2)
+
+        expand_y = self.y.unsqueeze(1)
+
+        scaled_mask = (1.0 - expand_y) * (-0.0001)
+
+        add = scaled_mask + batch_matmul1
+
+        softmax = F.softmax(add, dim=-1)
+
+        transpose3 = x.permute(0, 2, 1, 3)
+
+        batch_matmul2 = torch.matmul(softmax, transpose3)
+
+        transpose4 = batch_matmul2.permute(0, 2, 1, 3)
+
+        return transpose4
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pytorch_net():
+    """
+    Feature: Recompute function with side effect forward function
+    Description: test forward function has side effect.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    class TorchNet(tnn.Module):
+        def __init__(self, is_recompute, is_reentrant):
+            super(TorchNet, self).__init__()
+            self.is_reentrant = is_reentrant
+            self.is_recompute = is_recompute
+            self.blocks = []
+            for _ in range(3):
+                b = TorchBlock()
+                self.blocks.append(b)
+
+        def forward(self, x):
+            out = x
+            for i in range(3):
+                if self.is_recompute:
+                    out = checkpoint(self.blocks[i], out, use_reentrant=self.is_reentrant)
+                else:
+                    out = self.blocks[i](out)
+            return out
+
+    x = torch.Tensor(np.ones((8, 128, 16, 32)).astype(np.float32)).to('cuda')
+    x.requires_grad_()
+    no_recompute_net = TorchNet(False, False)
+    res = no_recompute_net(x)
+    res.sum().backward()
+    no_recompute_grad_x = x.grad
+    x.grad = None
+    reentrant_recompute_net = TorchNet(True, True)
+    torch.cuda.reset_peak_memory_stats()
+    res = reentrant_recompute_net(x)
+    res.sum().backward()
+    reentrant_recompute_grad_x = x.grad
+    x.grad = None
+    reentrant_recompute = torch.cuda.max_memory_allocated()
+    assert np.allclose(no_recompute_grad_x.cpu().numpy(), reentrant_recompute_grad_x.cpu().numpy(), 0.0001, 0.0001)
+    recompute_net = TorchNet(True, False)
+    torch.cuda.reset_peak_memory_stats()
+    res = recompute_net(x)
+    res.sum().backward()
+    x.grad = None
+    mem_no_reentrant_recompute = torch.cuda.max_memory_allocated()
+    assert mem_no_reentrant_recompute < reentrant_recompute
