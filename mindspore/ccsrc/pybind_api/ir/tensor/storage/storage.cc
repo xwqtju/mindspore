@@ -45,7 +45,7 @@ MapAllocatorPtr Storage::GetMapAllocator() const {
   return storage_base_->GetMapAllocator();
 }
 
-void SetDeviceAddress(const device::DeviceAddressPtr device_data) {
+void Storage::SetDeviceAddress(const device::DeviceAddressPtr device_data) {
   storage_base_->SetDeviceAddress(device_data);
 }
 

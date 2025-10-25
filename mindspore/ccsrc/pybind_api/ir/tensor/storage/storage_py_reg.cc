@@ -175,7 +175,7 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   HANDLE_MS_EXCEPTION
   StoragePy_assertNotNull(self);
   auto self_ = StoragePy_Unpack(self);
-  auto device_type = storage.device();
+  auto device_type = self_.device();
   if (device_type != "CPU") {
     MS_LOG(EXCEPTION) << "_share_fd_: only available on CPU.";
   }
@@ -199,7 +199,7 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
                           .make_device_address();
     // TODO: shared_ptr, or unique_ptr ?
     std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
-    self_->SetDeviceAddress(device_address);
+    self_.SetDeviceAddress(device_address);
     // auto storage_base = std::make_shared<StorageBase>(device_address);
     // Storage storage = Storage(storage_base);
     MS_LOG(WARNING) << "StoragePy_shareFd storage init.";
