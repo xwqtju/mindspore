@@ -43,7 +43,7 @@ def reduce_tensor(tensor):
 def rebuild_tensor(cls, storage, metadata):
     print(f'*****rebuild_tensor enter.')
     # this is only for test
-    t = mindspore.Tensor([1,2,3])
+    t = Tensor([1,2,3])
     return t
     # storage_offset, dtype, device, shape, stride, requires_grad = metadata
     # t = _rebuild_tensor(storage, storage_offset, dtype, device, shape, stride, requires_grad)
@@ -81,7 +81,10 @@ def rebuild_storage_fd(cls, df, size):
     print(f'*****rebuild_storage_fd fd:{fd}.')
     try:
         storage = cls._new_shared_fd_cpu(fd, size)
-        print(f'*****rebuild_storage_fd storage:{storage}.')
+        if storage is not None:
+            print(f'*****rebuild_storage_fd storage:{storage}, data_ptr:{storage.data_ptr()}')
+        else:
+            print(f'*****rebuild_storage_fd storage:{storage}.')
         return storage
     finally:
         os.close(fd)

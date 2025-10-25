@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 #include <Python.h>
+#include <unistd.h>
 #include "pybind_api/ir/tensor/storage/storage_py.h"
 #include "include/common/utils/exception.h"
 #include "include/common/pybind_api/api_register.h"
@@ -230,7 +231,35 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
 static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   HANDLE_MS_EXCEPTION
 
-  Py_RETURN_NONE;
+  if (PyTuple_GET_SIZE(args) != 2) {
+    MS_LOG(EXCEPTION) << "tuple of 2 items expected.";
+  }
+  PyObject* _tmp_fd = PyTuple_GET_ITEM(args, 0);
+  PyObject* _size = PyTuple_GET_ITEM(args, 1);
+  MS_LOG(WARNING) << "StoragePy_newSharedFd _tmp_fd:" << _tmp_fd << ", _size:" << _size;
+
+  int tmp_fd = (int)PyLong_AsLongLong(_tmp_fd);
+  int64_t size = (int64_t)PyLong_AsLongLong(_size);
+  // duplicate the file descriptor, this is defensive operation to avoid that the original fd is released elsewhere
+  int fd = dup(tmp_fd);
+  if (fd == -1) {
+    MS_LOG(EXCEPTION) << "could not duplicate a shared memory file descriptor";
+    return nullptr;
+  }
+
+  auto map_allocator = std::make_shared<MapAllocator>(filename, true, -1, nbytes);
+  MS_LOG(WARNING) << "StoragePy_newSharedFd map_allocator init.";
+
+  auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
+                        .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+                        .make_device_address();
+  // TODO: shared_ptr, or unique_ptr ?
+  std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
+
+  auto storage_base = std::make_shared<StorageBase>(device_address);
+  Storage storage = Storage(storage_base);
+  return CreateStoragePyObj(storage);
+
   HANDLE_MS_EXCEPTION_END
 }
 

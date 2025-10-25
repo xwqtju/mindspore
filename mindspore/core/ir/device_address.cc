@@ -184,7 +184,8 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
 }
 
 MapAllocator::~MapAllocator() {
-    close();
+  MS_LOG(WARNING) << "MapAllocator deconstructor enter.";
+  close();
 }
 
 void MapAllocator::close() {
