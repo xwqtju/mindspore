@@ -39,6 +39,7 @@ class StorageBase {
   TypeId GetTypeId() const;
   ShapeVector GetShapeVector() const;
   MapAllocatorPtr GetMapAllocator() const;
+  void SetDeviceAddress(const device::DeviceAddressPtr device_data);
 
  private:
   device::DeviceAddressPtr device_data_{nullptr};

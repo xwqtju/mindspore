@@ -175,6 +175,10 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   HANDLE_MS_EXCEPTION
   StoragePy_assertNotNull(self);
   auto self_ = StoragePy_Unpack(self);
+  auto device_type = storage.device();
+  if (device_type != "CPU") {
+    MS_LOG(EXCEPTION) << "_share_fd_: only available on CPU.";
+  }
   int64_t nbytes = self_.NBytes();
   auto map_allocator = self_.GetMapAllocator();
   if(map_allocator) {
@@ -195,8 +199,9 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
                           .make_device_address();
     // TODO: shared_ptr, or unique_ptr ?
     std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
-    auto storage_base = std::make_shared<StorageBase>(device_address);
-    Storage storage = Storage(storage_base);
+    self_->SetDeviceAddress(device_address);
+    // auto storage_base = std::make_shared<StorageBase>(device_address);
+    // Storage storage = Storage(storage_base);
     MS_LOG(WARNING) << "StoragePy_shareFd storage init.";
     {
       // copy data to share memory may take long time, so release gil
@@ -225,7 +230,7 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
 static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   HANDLE_MS_EXCEPTION
 
-  return nullptr;
+  Py_RETURN_NONE;
   HANDLE_MS_EXCEPTION_END
 }
 
