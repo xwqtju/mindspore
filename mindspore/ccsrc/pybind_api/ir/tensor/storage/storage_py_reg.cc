@@ -181,6 +181,14 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
     MS_LOG(EXCEPTION) << "_share_fd_: only available on CPU.";
   }
   int64_t nbytes = self_.NBytes();
+  TypeId type_id = self_.GetTypeId();
+  // PyObject* type_id_py = PyLong_FromLongLong(type_id);
+  ShapeVector shape = self_.GetShapeVector();
+  PyObject* shape_py_list = PyList_New(shape.size());
+  for (size_t i = 0; i < shape.size(); ++i) {
+    PyList_SET_ITEM(shape_list, i, PyLong_FromLongLong(shape[i]));
+  }
+  
   auto map_allocator = self_.GetMapAllocator();
   if(map_allocator) {
     // pass
@@ -218,9 +226,11 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
     }
 
   }
-  PyObject *tuple_ret = PyTuple_New(2);
+  PyObject *tuple_ret = PyTuple_New(4);
   PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(map_allocator->fd()));
   PyTuple_SetItem(tuple_ret, 1, PyLong_FromLong(nbytes));
+  PyTuple_SetItem(tuple_ret, 2, PyLong_FromLong(type_id));
+  PyTuple_SetItem(tuple_ret, 3, shape_py_list);
 
   MS_LOG(WARNING) << "StoragePy_shareFd exit.";
   return tuple_ret;
@@ -231,15 +241,30 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
 static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   HANDLE_MS_EXCEPTION
 
-  if (PyTuple_GET_SIZE(args) != 2) {
+  if (PyTuple_GET_SIZE(args) != 4) {
     MS_LOG(EXCEPTION) << "tuple of 2 items expected.";
   }
   PyObject* _tmp_fd = PyTuple_GET_ITEM(args, 0);
   PyObject* _size = PyTuple_GET_ITEM(args, 1);
-  MS_LOG(WARNING) << "StoragePy_newSharedFd _tmp_fd:" << _tmp_fd << ", _size:" << _size;
+  PyObject* _type_id = PyTuple_GET_ITEM(args, 2);
+  PyObject* _shape = PyTuple_GET_ITEM(args, 3);
+  MS_LOG(WARNING) << "StoragePy_newSharedFd _tmp_fd:" << _tmp_fd << ", _size:" << _size << ", _type_id:" << _type_id << ", _shape:" << _shape;
+  
+  TypeId type_id = TypeId((int)PyLong_AsLong(_type_id));
+
+  Py_ssize_t size = PyList_Size(_shape);
+  // ShapeVector shape_vec{SizeToLong(tensor_size)};
+  ShapeVector shape_vec{static_cast<int64_t>(size)};
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    PyObject* item = PyList_GetItem(_shape, i);
+    shape_vec.push_back(PyLong_AsLongLong(item));
+  }
+
 
   int tmp_fd = (int)PyLong_AsLongLong(_tmp_fd);
   int64_t size = (int64_t)PyLong_AsLongLong(_size);
+  int type_id = (int)PyLong_AsLongLong(_type_id);
+
   // duplicate the file descriptor, this is defensive operation to avoid that the original fd is released elsewhere
   int fd = dup(tmp_fd);
   if (fd == -1) {
@@ -247,10 +272,10 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
     return nullptr;
   }
 
-  auto map_allocator = std::make_shared<MapAllocator>(filename, true, -1, nbytes);
+  auto map_allocator = std::make_shared<MapAllocator>("", false, fd, size);
   MS_LOG(WARNING) << "StoragePy_newSharedFd map_allocator init.";
 
-  auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
+  auto device_address = DeviceAddressMaker(map_allocator->data(), type_id, shape_vec)
                         .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
                         .make_device_address();
   // TODO: shared_ptr, or unique_ptr ?

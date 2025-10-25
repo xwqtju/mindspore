@@ -62,10 +62,10 @@ def reduce_storage(storage):
     if storage.size() == 0:
         return (rebuild_storage_empty, (type(storage),))
     else:
-        fd, size = storage._share_fd_cpu_()
-        print(f'*****reduce_storage fd:{fd}, size:{size}.')
+        fd, size, type_id, shape_vec = storage._share_fd_cpu_()
+        print(f'*****reduce_storage fd:{fd}, size:{size}, type_id:{type_id}, shape_vec:{shape_vec}.')
         df = multiprocessing.reduction.DupFd(fd)
-        metadata = (df, size)
+        metadata = (df, size, type_id, shape_vec)
         rebuild = rebuild_storage_fd
 
     print(f'*****reduce_storage type(storage):{type(storage)}')
@@ -75,12 +75,12 @@ def reduce_storage(storage):
 def rebuild_storage_empty(cls):
     return cls()
 
-def rebuild_storage_fd(cls, df, size):
+def rebuild_storage_fd(cls, df, size, type_id, shape_vec):
     print(f'*****rebuild_storage_fd enter.')
     fd = df.detach()
-    print(f'*****rebuild_storage_fd fd:{fd}.')
+    print(f'*****rebuild_storage_fd fd:{fd}, size:{size}, type_id:{type_id}, shape_vec:{shape_vec}.')
     try:
-        storage = cls._new_shared_fd_cpu(fd, size)
+        storage = cls._new_shared_fd_cpu(fd, size, type_id, shape_vec)
         if storage is not None:
             print(f'*****rebuild_storage_fd storage:{storage}, data_ptr:{storage.data_ptr()}')
         else:
