@@ -133,8 +133,8 @@ std::string NewShareMemoryHandle() {
 
 MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t size)
     : filename_(name), create_(create), fd_(fd), size_(size) {
-  if (filename_.empty()) {
-    MS_EXCEPTION(RuntimeError) << "MapAllocator: filename_ can not be empty.";
+  if (create_ && filename_.empty()) {
+    MS_EXCEPTION(RuntimeError) << "MapAllocator: when create is true, filename_ can not be empty.";
   }
 
   if (!create_ && fd_ < 0) {
