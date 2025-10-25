@@ -26,7 +26,7 @@ except ImportError:
 from mindspore.common import Tensor
 from mindspore.common import UntypedStorage
 from mindspore._c_expression import StoragePy
-
+from mindspore import mint
 
 def reduce_tensor(tensor):
     print(f'*****reduce_tensor enter.')
@@ -43,18 +43,18 @@ def reduce_tensor(tensor):
 def rebuild_tensor(cls, storage, metadata):
     print(f'*****rebuild_tensor enter.')
     # this is only for test
-    t = Tensor([1,2,3])
-    return t
-    # storage_offset, dtype, device, shape, stride, requires_grad = metadata
-    # t = _rebuild_tensor(storage, storage_offset, dtype, device, shape, stride, requires_grad)
-    # t._requires_grad = requires_grad
+    # t = Tensor([1,2,3])
     # return t
+    storage_offset, dtype, device, shape, stride, requires_grad = metadata
+    t = _rebuild_tensor(storage, storage_offset, dtype, device, shape, stride)
+    t._requires_grad = requires_grad
+    return t
 
 # TODO: tensor.set_()
-# def _rebuild_tensor(storage, storage_offset, dtype, device, shape, stride):
-#     # create a tensor with the correct dtype/device
-#     t = mindspore.empty((0,), dtype=dtype, device=device)
-#     return t.set_(storage._untyped_storage, storage_offset, size, stride)
+def _rebuild_tensor(storage, storage_offset, dtype, device, shape, stride):
+    # create a tensor with the correct dtype/device
+    t = mint.empty((0,), dtype=dtype, device=device)
+    return t.set_(storage, storage_offset, shape, stride)
 
 
 def reduce_storage(storage):
