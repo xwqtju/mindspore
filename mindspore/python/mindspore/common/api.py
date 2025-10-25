@@ -2545,5 +2545,14 @@ def _graph_split(script_graph):
         fragments.append(_GraphFragment(arg))
     return fragments
 
+
+def register_saved_tensors_hooks(pack_fn, unpack_fn):
+    def decorator(func):
+        setattr(func, "_saved_tensors_pack_hook", pack_fn)
+        setattr(func, "_saved_tensors_unpack_hook", unpack_fn)
+        return func
+    return decorator
+
+
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()

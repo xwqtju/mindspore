@@ -285,7 +285,9 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   std::vector<AnfNodePtr> newBpropParams = {new_dout};
   cloned_bprop_fg->set_parameters(newBpropParams);
   outer->set_output(outer->NewCNode({NewValueNode(prim::kPrimMakeTuple), out_value, NewValueNode(cloned_bprop_fg)}));
-  return BasicClone(outer);
+  auto k = BasicClone(outer);
+  k->set_flag(FUNC_GRAPH_FLAG_K, true);
+  return k;
 }
 }  // namespace ad
 }  // namespace mindspore

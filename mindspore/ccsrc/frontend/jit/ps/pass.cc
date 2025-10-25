@@ -117,7 +117,7 @@
 #include "frontend/optimizer/irpass/virtualview_op.h"
 #include "frontend/optimizer/irpass/inplace_input_replace.h"
 #include "frontend/optimizer/irpass/isolate_inplace_func_replace.h"
-#include "frontend/optimizer/irpass/offload.h"
+#include "frontend/optimizer/irpass/apply_saved_tensors_hooks.h"
 #include "frontend/jit/ps/pass_config.h"
 #include "frontend/jit/ps/graph_circle_handler.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
@@ -654,13 +654,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"merge_recompute_call_nodes", opt::OptPassConfig(parallel::MergeRecomputeCallNodes)},
      {"before_grad", before_grad},
      {kSetForwardCommIdForCommNodePass, opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
-     {"offload", opt::OptPassConfig(opt::OptPassConfig(opt::irpass::OffLoad))},
      {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
      {"after_resolve", after_resolve_pass},
      {"a_after_grad", a_after_grad},
      {"renormalize", opt::OptPassConfig::Renormalize()},
+     {"apply_saved_tensors_hooks", opt::OptPassConfig(opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks))},
+     {"renormalize_post_saved_tensors_hooks", opt::OptPassConfig::Renormalize(true)},
      {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
      {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
      {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
@@ -758,6 +759,8 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, c
      {"replace_old_param", opt::OptPassConfig({irpass.replace_old_param_})},
      {"inline_without_move", opt::OptPassConfig({irpass.inline_without_move_})},
      {"renormalize", opt::OptPassConfig::Renormalize()},
+     {"apply_saved_tensors_hooks", opt::OptPassConfig(opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks))},
+     {"renormalize_post_saved_tensors_hooks", opt::OptPassConfig::Renormalize(true)},
      {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
      {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
      {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
