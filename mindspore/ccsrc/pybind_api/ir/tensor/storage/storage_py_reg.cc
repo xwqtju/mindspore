@@ -186,7 +186,7 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   ShapeVector shape = self_.GetShapeVector();
   PyObject* shape_py_list = PyList_New(shape.size());
   for (size_t i = 0; i < shape.size(); ++i) {
-    PyList_SET_ITEM(shape_list, i, PyLong_FromLongLong(shape[i]));
+    PyList_SET_ITEM(shape_py_list, i, PyLong_FromLongLong(shape[i]));
   }
   
   auto map_allocator = self_.GetMapAllocator();
@@ -250,20 +250,17 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   PyObject* _shape = PyTuple_GET_ITEM(args, 3);
   MS_LOG(WARNING) << "StoragePy_newSharedFd _tmp_fd:" << _tmp_fd << ", _size:" << _size << ", _type_id:" << _type_id << ", _shape:" << _shape;
   
-  TypeId type_id = TypeId((int)PyLong_AsLong(_type_id));
+  int tmp_fd = (int)PyLong_AsLongLong(_tmp_fd);
+  int64_t size = (int64_t)PyLong_AsLongLong(_size);
+  TypeId type_id = TypeId((int)PyLong_AsLongLong(_type_id));
 
-  Py_ssize_t size = PyList_Size(_shape);
+  Py_ssize_t shape_size = PyList_Size(_shape);
   // ShapeVector shape_vec{SizeToLong(tensor_size)};
-  ShapeVector shape_vec{static_cast<int64_t>(size)};
-  for (Py_ssize_t i = 0; i < size; ++i) {
+  ShapeVector shape_vec{static_cast<int64_t>(shape_size)};
+  for (Py_ssize_t i = 0; i < shape_size; ++i) {
     PyObject* item = PyList_GetItem(_shape, i);
     shape_vec.push_back(PyLong_AsLongLong(item));
   }
-
-
-  int tmp_fd = (int)PyLong_AsLongLong(_tmp_fd);
-  int64_t size = (int64_t)PyLong_AsLongLong(_size);
-  int type_id = (int)PyLong_AsLongLong(_type_id);
 
   // duplicate the file descriptor, this is defensive operation to avoid that the original fd is released elsewhere
   int fd = dup(tmp_fd);
