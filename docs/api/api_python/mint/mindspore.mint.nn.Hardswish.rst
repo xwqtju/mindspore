@@ -24,8 +24,4 @@ mindspore.mint.nn.Hardswish
         - **input** (Tensor) - Hard Swish的输入。
 
     输出：
-        Tensor，具有与 `input` 相同的数据类型和shape。
-
-    异常：
-        - **TypeError** - `input` 不是Tensor。
-        - **TypeError** - `input` 不是int或者float类型。
+        - **output** (Tensor) - 具有与 `input` 相同的数据类型和shape。
