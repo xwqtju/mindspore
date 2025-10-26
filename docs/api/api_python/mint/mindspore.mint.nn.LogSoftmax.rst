@@ -14,7 +14,7 @@ mindspore.mint.nn.LogSoftmax
         - **dim** (int, 可选) - 指定进行Log softmax运算的轴。默认值： ``None`` 。
 
     返回：
-        Tensor，和输入Tensor的shape相同。
+        - **output** (Tensor) - 和输入Tensor的shape相同。
 
     异常：
         - **ValueError** - 如果 `dim` 超出范围[-len(input.shape), len(input.shape))。
