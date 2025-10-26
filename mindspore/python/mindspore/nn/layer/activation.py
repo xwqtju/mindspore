@@ -375,7 +375,7 @@ class LogSoftmaxExt(Cell):
         dim (int, optional): The axis to perform the Log softmax operation. Default: ``None`` .
 
     Returns:
-        Tensor, with the same shape as the input.
+        output(Tensor): With the same shape as the input.
 
     Raises:
         ValueError: If `dim` is not in range [-len(input.shape), len(input.shape)).
@@ -385,10 +385,9 @@ class LogSoftmaxExt(Cell):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
         >>> import numpy as np
-        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> log_softmax = nn.LogSoftmaxExt(dim=-1)
+        >>> x = mindspore.tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> log_softmax = mindspore.nn.LogSoftmaxExt(dim=-1)
         >>> output = log_softmax(x)
         >>> print(output)
         [[-5.00672150e+00 -6.72150636e-03 -1.20067215e+01]
