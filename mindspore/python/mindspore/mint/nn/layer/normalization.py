@@ -454,7 +454,7 @@ class GroupNorm(Cell):
 
 class SyncBatchNorm(_BatchNorm):
     r"""
-    Sync Batch Normalization layer over a N-dimension input.
+    Cross-device synchronization batch normalization for N-dimensional input.
 
     Sync Batch Normalization is cross device synchronized Batch Normalization. The implementation of Batch
     Normalization only normalizes the data within each device. Sync Batch Normalization will normalize the input
@@ -474,10 +474,10 @@ class SyncBatchNorm(_BatchNorm):
             Default: ``1e-5`` .
         momentum (float, optional): A floating hyperparameter of the momentum for the
             running_mean and running_var computation. Default: ``0.1`` .
-        affine (bool, optional): A bool value. When set to ``True`` , :math:`\gamma` and :math:`\beta` are learnable
+        affine (bool, optional): When set to ``True`` , :math:`\gamma` and :math:`\beta` are learnable
             parameters. When set to ``False`` , :math:`\gamma` and :math:`\beta` are unlearnable parameters.
             Default: ``True`` .
-        track_running_stats (bool, optional): a boolean value that when set to ``True``, this
+        track_running_stats (bool, optional): When set to ``True``, this
             cell tracks the running mean and variance, and when set to ``False``,
             this cell does not track such statistics. And this cell always uses batch statistics
             in both training and eval modes. Default: ``True`` .
@@ -486,14 +486,12 @@ class SyncBatchNorm(_BatchNorm):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, +)`.
+        - **x** (Tensor) - :math:`(N, C_{in}, +)`.
 
     Outputs:
-        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
+        - **output** （Tensor）- the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
 
     Raises:
-        TypeError: If `num_features` is not an int.
-        TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
         ValueError: If rank_id in `process_group` is not in range [0, rank_size).
