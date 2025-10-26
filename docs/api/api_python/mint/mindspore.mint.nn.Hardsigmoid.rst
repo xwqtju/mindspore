@@ -24,8 +24,4 @@ mindspore.mint.nn.Hardsigmoid
         - **input** (Tensor) - Hard Sigmoid的输入。
 
     输出：
-        Tensor，数据类型和shape与 `input` 的相同。
-
-    异常：
-        - **TypeError** - `input` 不是Tensor。
-        - **TypeError** - `input` 不是int或者float类型。
+        - **output** (Tensor) - 数据类型和shape与 `input` 的相同。
