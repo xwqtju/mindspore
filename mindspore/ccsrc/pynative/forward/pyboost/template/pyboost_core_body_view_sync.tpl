@@ -10,27 +10,24 @@ PYNATIVE_EXPORT PyObject* ${func_name}_OP(const PrimitivePtr &prim, const std::v
   // stub tensor to tensor.
   ${convert_stub}
 
-  auto py_output_size = CALL_MULTI_OUT_VIEW_FUNCTION(${op_name}, ${call_args});
-  if (py_output_size) {
-    auto py_output = tensor::MakeVector<true>(*py_output_size);  
-    auto promises = tensor::TransformVectorPromise(py_output);
+  auto py_output_size = CALL_VIEW_INFER_FUNCTION(${op_name}, ${call_args});
+  auto py_output = tensor::MakeVector<true>(py_output_size);  
+  auto promises = tensor::TransformVectorPromise(py_output);
 
-    DispatchOp(
-    std::make_shared<ViewPyboostPromiseTask>(
-      [${call_args}, promises, requires_grad, device_target]() {
+  DispatchOp(
+  std::make_shared<ViewPyboostPromiseTask>(
+    [${call_args}, promises, requires_grad, device_target]() {
 
-        kernel::pyboost::OpRunStatus::Get().set_run_info(
-          kernel::pyboost::OpStatus(true, device_target));
-        kernel::pyboost::RequireGradGuard require_grad_guard(requires_grad);
+      kernel::pyboost::OpRunStatus::Get().set_run_info(
+        kernel::pyboost::OpStatus(true, device_target));
+      kernel::pyboost::RequireGradGuard require_grad_guard(requires_grad);
 
-        auto outputs = kernel::pyboost::${operator_name}(${call_args});
+      auto outputs = kernel::pyboost::${operator_name}(${call_args});
 
-        tensor::SetPromise(promises, outputs);
-      },
-      [promises]() { tensor::SetException(promises); }));
+      tensor::SetPromise(promises, outputs);
+    },
+    [promises]() { tensor::SetException(promises); }));
 
-    MS_LOG(DEBUG) << "Run ${func_name} end";
-    return tensor::TransformVectorOutput(py_output);
-  }
-  MS_LOG(EXCEPTION) << "Failed to fetch the output num of ${op_name}";
+  MS_LOG(DEBUG) << "Run ${func_name} end";
+  return tensor::TransformVectorOutput(py_output);
 }
