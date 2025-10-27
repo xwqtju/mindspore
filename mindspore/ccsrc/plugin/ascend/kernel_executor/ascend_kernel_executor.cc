@@ -1100,8 +1100,7 @@ kernel::KernelModPtr AscendKernelExecutor::CreateKernelMod(const std::string &op
   return kernel_ptr;
 }
 
-void AscendKernelExecutor::DoStreamAssign(
-  const KernelGraphPtr &kernel_graph) const {
+void AscendKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) const {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

@@ -97,8 +97,7 @@ class AscendKernelExecutor : public KernelExecutor {
 
  private:
   static void DoSomas(const FuncGraphPtr &graph);
-  void DoStreamAssign(
-    const KernelGraphPtr &kernel_graph) const;
+  void DoStreamAssign(const KernelGraphPtr &kernel_graph) const;
   // launch
   bool MemoryCopyAsync(const CNodePtr &node, const std::vector<KernelTensor *> &inputs,
                        const std::vector<KernelTensor *> &outputs, void *stream) const;

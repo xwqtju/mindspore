@@ -77,12 +77,9 @@ struct BackendJitConfig {
   }
 
   nlohmann::json to_json() const {
-    auto ret = nlohmann::json{{"jit_level", jit_level},
-                              {"backend", backend},
-                              {"disable_format_transform", disable_format_transform},
-                              {"exec_order", exec_order},
-                              {"ge_options", ge_options},
-                              {"gpto_options", gpto_options}};
+    auto ret = nlohmann::json{
+      {"jit_level", jit_level},   {"backend", backend},       {"disable_format_transform", disable_format_transform},
+      {"exec_order", exec_order}, {"ge_options", ge_options}, {"gpto_options", gpto_options}};
     return ret;
   }
 

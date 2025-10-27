@@ -43,11 +43,11 @@
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_memory_adapter.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
-#include "include/common/thread_pool.h"
+#include "include/utils/thread_pool.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "utils/numa_interface.h"
 #endif
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
