@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "view/view_strides_calculator.h"
+#include <vector>
+#include <memory>
 #include <functional>
 #include <numeric>
 
@@ -65,7 +67,7 @@ bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides)
     MS_LOG(EXCEPTION) << "shape.size() != strides.size()";
   }
 
-  auto numel = std::accumulate(shape.begin(), shape.end(), (int64_t)1, std::multiplies<int64_t>());
+  auto numel = std::accumulate(shape.begin(), shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
   if (numel == 0) {
     return true;
   }
@@ -111,21 +113,5 @@ OldTensorInfoPtr GetOldTensorInfo(const tensor::TensorPtr &tensor) {
     return std::make_shared<OldTensorInfo>(storage_info->shape, storage_info->strides, storage_info->ori_shape,
                                            storage_info->ori_strides, storage_info->storage_offset);
   }
-}
-
-MultiOutViewInferFactory::AdapterCache &MultiOutViewInferFactory::GetAdapterCache() {
-  static AdapterCache cache;
-  return cache;
-}
-
-void MultiOutViewInferFactory::RegisterImpl(const size_t key, Adapter &&f) { GetAdapterCache()[key] = std::move(f); }
-
-std::optional<size_t> MultiOutViewInferFactory::CallImpl(const size_t key, const AdapterInputArgs &args) {
-  auto &cache_funcs = GetAdapterCache();
-  auto it = cache_funcs.find(key);
-  if (it != cache_funcs.end()) {
-    return it->second(args);
-  }
-  return std::nullopt;
 }
 }  // namespace mindspore::ops
