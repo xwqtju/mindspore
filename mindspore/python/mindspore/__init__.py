@@ -62,3 +62,7 @@ __all__.extend(device_manager.__all__)
 __all__.extend(runtime.__all__)
 __all__.extend(graph.__all__)
 __all__.append("Profiler")
+
+from mindspore._c_expression import _init_module_extension
+
+_init_module_extension()
