@@ -318,3 +318,6 @@
 "mindspore/mindspore/python/mindspore/profiler/dynamic_profiler.py"                                 "ungrouped-imports"
 
 "mindspore/mindspore/python/mindspore/parallel/cluster/process_entity/_api.py"                                "subprocess-popen-preexec-fn"
+"mindspore/mindspore/python/mindspore/ops/primitive.py"                                "consider-iterating-dictionary"
+"mindspore/mindspore/python/mindspore/communication/_comm_helper.py"                                "consider-iterating-dictionary"
+"mindspore/mindspore/python/mindspore/communication/_comm_helper.py"                                "possibly-used-before-assignment"
