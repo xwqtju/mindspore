@@ -73,4 +73,5 @@ debugger::ModelProto GetDebuggerFuncGraphProto(const FuncGraphPtr &func_graph);
 // for getting proto DataType from Type of Tensor
 debugger::DataType GetDebuggerNumberDataType(const TypePtr &type);
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DEBUGGER_DEBUGGER_PROTO_EXPORTER_H_
+#endif  // MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DEBUGGER_DEBUGGER_PROTO_EXPORTER_H_
+
