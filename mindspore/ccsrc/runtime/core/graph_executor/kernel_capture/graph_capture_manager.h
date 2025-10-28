@@ -104,9 +104,7 @@ class GraphCaptureManager {
                                    size_t index);
 
   // In replay mode, recover the op's output device_ptr, shape and size.
-  void RecoverGraphOutputKernelInfo(const KernelRunnerPtr &kernel_actor, size_t index);
-
-  void PreprocessGraphOutputForReplayGraph(const std::vector<KernelRunnerPtr> &kernel_runners);
+  void RecoverGraphOutputKernelInfo();
 
   // Using the kv_cache and weight results recorded during the capture phase, verify whether the addresses
   // fetched during replay phase have changed.
@@ -189,6 +187,9 @@ class GraphCaptureManager {
 
   std::map<std::string, std::map<KernelRunnerWithIdx, std::vector<KernelTensorPtr>>>
     fix_network_input_for_replay_single_op_;
+  // 记录每种shape下，kernel上的索引就是执行序，size_t就是output_kernel_tensors对应是子图输出的索引值
+  std::map<std::string, std::vector<std::pair<KernelRunnerWithIdx, std::vector<size_t>>>>
+    recoreded_kernel_output_for_graph_output;
 
   std::string shape_key_{""};
 
