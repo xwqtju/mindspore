@@ -362,6 +362,10 @@ void PyNativeExecutor::SetSavedTensorHookDisableErrorMessage(std::optional<std::
   autograd::DefaultSavedTensorHookUtil::SetDisableErrorMessage(std::move(error_msg));
 }
 
+bool PyNativeExecutor::IsSavedTensorHookActive() {
+  return autograd::DefaultSavedTensorHookUtil::IsActive();
+}
+
 int64_t PyNativeExecutor::CurrentAutoDiffEngineId() {
   return autograd::impl::CurrentAutoDiffEngine() ? autograd::impl::CurrentAutoDiffEngine()->CurrentAutoDiffEngineId() : -1;
 }
@@ -416,6 +420,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("disable_saved_tensor_hook", &PyNativeExecutor::DisableSavedTensorHook, "disable saved tensors hook")
     .def("set_saved_tensor_hook_disable_error_message", &PyNativeExecutor::SetSavedTensorHookDisableErrorMessage,
          "set saved tensor hook disable error message")
+    .def("is_saved_tensor_hook_active", &PyNativeExecutor::IsSavedTensorHookActive, "is current context saved tensor hook active")
     .def("get_current_autodiff_engine_id", &PyNativeExecutor::CurrentAutoDiffEngineId, "get current auto diff engine ids");
 }
 

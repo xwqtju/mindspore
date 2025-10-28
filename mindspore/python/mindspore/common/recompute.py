@@ -30,6 +30,7 @@ from mindspore.common.generator import get_rng_state, set_rng_state
 from mindspore.common._grad_function import _Function
 from mindspore.train.amp import AmpDecorator
 from mindspore._c_expression.amp import get_curr_amp_strategy
+from mindspore._c_expression import BackwardNodePy
 
 
 class _WrapCell(Cell):
@@ -70,14 +71,56 @@ class InputsSaver(_Function):
         raise RuntimeError("InputsSaver backward function should not be called.")
 
 
-class RecomputeState:
+class OutputsSaver(_Function):
+    """Only support tensor"""
+    @staticmethod
+    def forward(ctx, *args):
+        saved_tensors = []
+        new_args = []
+        for t in args:
+            if isinstance(t, Tensor):
+                new_tensor = ops.stop_gradient(t)
+                saved_tensors.append(new_tensor)
+                new_args.append(new_tensor)
+            else:
+                raise TypeError("should be tensor")
+        ctx.save_for_backward(*saved_tensors)
+        return new_args[0]
+
+    @staticmethod
+    def backward(ctx, *grad_outputs):
+        return grad_outputs
+
+
+class _RecomputeState:
     def __init__(self, recompute_fn):
         self.input_node = None
+        self.hybrid_args = None
+        self.kwargs = None
         self.recompute_fn = recompute_fn
         self.placeholders = []
         self.placeholder_counter = defaultdict(int)
         self.recomputed_data = defaultdict(weakref.WeakKeyDictionary)
         self.is_recomputed = defaultdict(bool)
+    
+    def wrap_original_inputs(self, *args, **kwargs):
+        self.kwargs = kwargs
+        self.hybrid_args = [t._grad_node if isinstance(t, Tensor) and t._grad_node is not None and isinstance(t._grad_node, OutputsSaver) else t for t in args]
+                
+    def unwrap_original_inputs(self):
+        new_args = [self.kwargs]
+        for t in self.hybrid_args:
+            if isinstance(t, OutputsSaver):
+                new_args.append(t.saved_tensors[0])
+            else:
+                new_args.append(t)
+        return new_args
+
+    def recover_inputs(self):
+        if self.input_node is not None:
+            ctx = self.input_node._grad_node
+            return ctx.recover_inputs(ctx.saved_tensors)
+        return self.unwrap_original_inputs()
 
 
 class _PlaceHolder:
@@ -86,7 +129,7 @@ class _PlaceHolder:
 
 
 class _create_placeholder_hook(saved_tensors_hooks):
-    def __init__(self, state: RecomputeState):
+    def __init__(self, state: _RecomputeState):
         def pack(x):
             holder = _PlaceHolder()
             state.placeholders.append(weakref.ref(holder))
@@ -97,8 +140,7 @@ class _create_placeholder_hook(saved_tensors_hooks):
             if engine_id == -1:
                 engine_id = int(uuid.uuid4())
             if not state.is_recomputed[engine_id]:
-                ctx = state.input_node._grad_node
-                new_inputs = ctx.recover_inputs(ctx.saved_tensors)
+                new_inputs = state.recover_inputs()
                 prev_grad_flag = _pynative_executor.grad_flag()
                 _pynative_executor.set_grad_flag(True)
                 with _recomputation_hook(weakref.ref(state), engine_id):
@@ -363,13 +405,27 @@ def recompute(block, *args, **kwargs):
     if use_reentrant:
         return _RecomputeCell(block)(*args, **kwargs)
     else:
-        return recompute_without_reentrant(block, *args, **kwargs)
+        return recompute_without_reentrant(block, output_recompute, *args, **kwargs)
 
 
-def recompute_without_reentrant(block, *args, **kwargs):
+def recompute_without_reentrant(block, output_recompute, *args, **kwargs):
     save_rng_state = kwargs.pop("save_rng_state", True)
     pre_rng_state = get_rng_state()
     amp_strategy = get_curr_amp_strategy()
+
+    def wrapper_block(*args, **kwargs):
+        out = block(*args, **kwargs)
+        if not output_recompute:
+            return out
+        if isinstance(out, Tensor):
+            res = OutputsSaver.apply(out)
+            return res
+        if isinstance(out, list):
+            return [OutputsSaver.apply(t) if isinstance(t, Tensor) else t for t in out]
+        if isinstance(out, tuple):
+            res = [OutputsSaver.apply(t) if isinstance(t, Tensor) else t for t in out]
+            return tuple(res)
+        return out
 
     def recompute_function(*inputs):
         kwargs, *args = inputs
@@ -381,25 +437,31 @@ def recompute_without_reentrant(block, *args, **kwargs):
         if amp_strategy:
             with AmpDecorator(amp_strategy.get_amp_level(), amp_strategy.get_amp_dtype(),
                               amp_strategy.get_white_list(), amp_strategy.get_black_list()):
-                block(*args, **kwargs)
+                wrapper_block(*args, **kwargs)
         else:
-            block(*args, **kwargs)
+            wrapper_block(*args, **kwargs)
         set_rng_state(cur_rng_state)
         _pynative_executor.set_grad_flag(prev_grad_flag)
 
-    state = RecomputeState(recompute_function)
-    fake_val = ops.zeros((0,))
-    fake_val.requires_grad_()
-    state.input_node = InputsSaver.apply(fake_val, kwargs, *args)
-    if state.input_node._grad_node is None:
+    if not _pynative_executor.enable_grad():
         return block(*args, **kwargs)
+
+    state = _RecomputeState(recompute_function)
+    if _pynative_executor.is_saved_tensor_hook_active():
+        fake_val = ops.zeros((0,))
+        fake_val.requires_grad_()
+        state.input_node = InputsSaver.apply(fake_val, kwargs, *args)
+    else:
+        state.wrap_original_inputs(*args, **kwargs)
+
     with _create_placeholder_hook(state):
-        return block(*args, **kwargs)
+        return wrapper_block(*args, **kwargs)
 
 
-def recompute_generator(block, use_reentrant=True):
+def recompute_generator(block, use_reentrant=True, output_recompute=False):
     """
     generator of recompute object.
+    :param output_recompute:
     :param use_reentrant:
     :param block:
     :return:
@@ -408,7 +470,7 @@ def recompute_generator(block, use_reentrant=True):
         return _RecomputeCell(block)
 
     def create_recompute_func(*args, **kwargs):
-        return recompute_without_reentrant(block, *args, **kwargs)
+        return recompute_without_reentrant(block, output_recompute, *args, **kwargs)
     return create_recompute_func
 
 

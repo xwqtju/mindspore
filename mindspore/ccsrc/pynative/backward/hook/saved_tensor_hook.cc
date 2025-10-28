@@ -90,4 +90,8 @@ void DefaultSavedTensorHookUtil::SetDisableErrorMessage(std::optional<std::strin
 bool DefaultSavedTensorHookUtil::IsEnabled() {
   return !disabled_error_message_.has_value();
 }
+
+bool DefaultSavedTensorHookUtil::IsActive() {
+  return IsEnabled() && GetTopHook() != nullptr;
+}
 }  // namespace mindspore::pynative::autograd

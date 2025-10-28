@@ -637,7 +637,11 @@ def test_net_normal_recompute_not_tensor_input(use_reentrant):
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
-def test_net_recompute_not_tensor_input():
+@pytest.mark.parametrize("output_recompute", [
+    True,
+    False
+])
+def test_net_recompute_not_tensor_input(output_recompute):
     """
     Feature: Recompute function with normal block
     Description: Each block is set recompute by the cell recompute api.
@@ -658,7 +662,7 @@ def test_net_recompute_not_tensor_input():
             super(Net, self).__init__()
             self.block = WrapBlcok()
             if is_recompute:
-                self.block.recompute(use_reentrant=False)
+                self.block.recompute(use_reentrant=False, output_recompute=output_recompute)
 
         def construct(self, x, y, z):
             out = self.block({"input": x})
@@ -722,6 +726,65 @@ def test_net_multi_call_saved_tensors_custom_function():
     with pytest.raises(RuntimeError) as err:
         _ = out._grad_node.saved_tensors
     assert "grad node of custom function which ctx has been freed" in str(err.value)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_net_output_recompute():
+    """
+    Feature: Recompute function
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    count = 0
+
+    class ForwardFunction(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            ctx.save_for_backward(x)
+            return x + y
+
+        @staticmethod
+        def backward(ctx, *args):
+            return Tensor(np.ones((8, 128, 16, 32)).astype(np.float32)), \
+                   Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+
+    class Net1(nn.Cell):
+        def construct(self, x, y):
+            nonlocal count
+            count += 1
+            return x + x, y + y
+
+    class Net2(nn.Cell):
+        def construct(self, x, y):
+            nonlocal count
+            count += 1
+            return ForwardFunction.apply(x, y)
+
+    class ForwardNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.net1 = Net1()
+            self.net1.recompute(output_recompute=True)
+            self.net2 = Net2()
+            self.net2.recompute(output_recompute=True)
+
+        def construct(self, x, y):
+            out1 = self.net1(x, y)
+            out2 = self.net2(out1[0], out1[1])
+            return out2
+
+    x = Tensor(np.random.rand(8, 128, 16, 32).astype(np.float32))
+    y = Tensor(np.random.rand(8, 128, 16, 32).astype(np.float32))
+    net = ForwardNet()
+    net.recompute(output_recompute=True)
+    net.set_grad()
+    out = net(x, y)
+    assert count == 2
+    _ = out._grad_node.saved_tensors
+    assert count == 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -839,7 +902,7 @@ def test_recompute_with_jit_inner_cell(use_reentrant):
     assert np.allclose(no_recompute_grad_x.asnumpy(), recompute_grad_x.asnumpy(), 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')

@@ -3641,7 +3641,7 @@ class Cell(Cell_):
         output_recompute = kwargs.pop('output_recompute', False)
         if output_recompute:
             use_reentrant = False
-        self._recompute_cell = recompute_registry.get()(self.construct, use_reentrant)
+        self._recompute_cell = recompute_registry.get()(self.construct, use_reentrant, output_recompute)
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
             self._mp_comm_recompute(kwargs.get('mp_comm_recompute', False))

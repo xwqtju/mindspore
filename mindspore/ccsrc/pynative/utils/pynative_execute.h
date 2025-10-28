@@ -99,6 +99,7 @@ class PYNATIVE_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyN
   void PopSavedTensorHook();
   std::optional<std::string> DisableSavedTensorHook(const string &error_msg, bool is_error_on_outer_hook);
   void SetSavedTensorHookDisableErrorMessage(std::optional<std::string> error_msg);
+  bool IsSavedTensorHookActive();
   int64_t CurrentAutoDiffEngineId();
  private:
   PyNativeExecutor() = default;
