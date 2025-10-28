@@ -320,6 +320,8 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
     (void)map.emplace_back("after_resolve", after_resolve_pass);
     (void)map.emplace_back("a_after_grad", a_after_grad);
     (void)map.emplace_back("renormalize", opt::OptPassConfig::Renormalize());
+    (void)map.emplace_back("apply_saved_tensors_hooks", opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks)),
+    (void)map.emplace_back("renormalize_post_saved_tensors_hooks", opt::OptPassConfig::Renormalize(true)),
     (void)map.emplace_back("auto_monad_grad", opt::OptPassConfig(re_auto_monadwrapper));
     (void)map.emplace_back("auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator()));
   }
@@ -660,7 +662,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"after_resolve", after_resolve_pass},
      {"a_after_grad", a_after_grad},
      {"renormalize", opt::OptPassConfig::Renormalize()},
-     {"apply_saved_tensors_hooks", opt::OptPassConfig(opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks))},
+     {"apply_saved_tensors_hooks", opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks)},
      {"renormalize_post_saved_tensors_hooks", opt::OptPassConfig::Renormalize(true)},
      {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
      {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
@@ -759,7 +761,7 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, c
      {"replace_old_param", opt::OptPassConfig({irpass.replace_old_param_})},
      {"inline_without_move", opt::OptPassConfig({irpass.inline_without_move_})},
      {"renormalize", opt::OptPassConfig::Renormalize()},
-     {"apply_saved_tensors_hooks", opt::OptPassConfig(opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks))},
+     {"apply_saved_tensors_hooks", opt::OptPassConfig(opt::irpass::ApplySavedTensorsHooks)},
      {"renormalize_post_saved_tensors_hooks", opt::OptPassConfig::Renormalize(true)},
      {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
      {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},

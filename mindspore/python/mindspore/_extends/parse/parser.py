@@ -923,6 +923,13 @@ def hook_wrapper(hook_fn):
     return inner
 
 
+def unwrap(func):
+    """
+    Equivalent to inspect.unwrap(func).
+    """
+    return inspect.unwrap(func)
+
+
 class Parser:
     """
     Parser python code to ast tree.

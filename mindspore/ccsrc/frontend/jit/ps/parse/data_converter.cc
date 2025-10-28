@@ -565,9 +565,30 @@ void SetAttrForCell(const py::object &obj, const std::string &attr_name, FuncGra
   }
 }
 
+void SetSavedTensorsHooks(const py::object &obj, const py::object &construct_obj) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  auto unwraped_construct = python_adapter::CallPyModFn(mod, PYTHON_MOD_UNWRAP, construct_obj);
+
+  auto set_saved_tensors_hooks_on_cell = [&obj, &unwraped_construct](const char *name) {
+    auto fn = py::getattr(unwraped_construct, name, py::none());
+    if (fn.is_none()) {
+      return;
+    }
+    auto old_fn = py::getattr(obj, name, py::none());
+    if (!old_fn.is_none()) {
+      return;
+    }
+    py::setattr(obj, name, fn);
+  };
+
+  set_saved_tensors_hooks_on_cell(FUNC_GRAPH_FLAG_PACK_FN);
+  set_saved_tensors_hooks_on_cell(FUNC_GRAPH_FLAG_UNPACK_FN);
+}
+
 ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list) {
   if (py::hasattr(obj, "construct")) {
     const auto &construct_obj = py::getattr(obj, "construct");
+    SetSavedTensorsHooks(obj, construct_obj);
     bool graph_mode = GraphPipelineCompiling();
     if (py::hasattr(construct_obj, "__trace_func__") && !graph_mode) {
       return prim::kPrimTraceGraph;

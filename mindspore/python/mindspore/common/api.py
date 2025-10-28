@@ -2548,8 +2548,21 @@ def _graph_split(script_graph):
 
 def register_saved_tensors_hooks(pack_fn, unpack_fn):
     def decorator(func):
-        setattr(func, "_saved_tensors_pack_hook", pack_fn)
-        setattr(func, "_saved_tensors_unpack_hook", unpack_fn)
+        # If the function is wrapped (e.g., by functools.wraps), apply hooks to the original function
+        # to ensure they are accessible even when multiple decorators are stacked.
+        wrapped_func = inspect.unwrap(func)
+        setattr(wrapped_func, "_saved_tensors_pack_hook", pack_fn)
+        setattr(wrapped_func, "_saved_tensors_unpack_hook", unpack_fn)
+        return func
+    return decorator
+
+
+def disable_saved_tensors_hooks(func):
+    def decorator(func):
+        if hasattr(func, "_saved_tensors_pack_hook"):
+            delattr(func, "_saved_tensors_pack_hook")
+        if hasattr(func, "_saved_tensors_unpack_hook"):
+            delattr(func, "_saved_tensors_unpack_hook")
         return func
     return decorator
 

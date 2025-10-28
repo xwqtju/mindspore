@@ -245,7 +245,6 @@ class Cell(Cell_):
         super().__setattr__("_in_strategy", None)
         super().__setattr__("_out_strategy", None)
         super().__setattr__("has_bprop", False)
-
         super().__setattr__("_saved_tensors_pack_hook", None)
         super().__setattr__("_saved_tensors_unpack_hook", None)
 
@@ -3718,6 +3717,14 @@ class Cell(Cell_):
         """
         self._saved_tensors_pack_hook = pack_hook
         self._saved_tensors_unpack_hook = unpack_hook
+
+
+    def disable_saved_tensors_hooks(self):
+        """
+        Disable the saved tensors hooks function.
+        """
+        self._saved_tensors_pack_hook = None
+        self._saved_tensors_unpack_hook = None
 
 
 class GraphCell(Cell):

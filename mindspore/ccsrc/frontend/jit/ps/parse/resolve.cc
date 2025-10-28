@@ -658,11 +658,11 @@ FuncGraphPtr ResolveCellHook(const py::object &obj, const std::string &hook_dict
 }
 
 FuncGraphPtr ResolveSaveTensorHook(const py::object &obj, const std::string &hook_name) {
-  if (!py::hasattr(obj, hook_name.c_str())) {
+  auto hook_obj = py::getattr(obj, hook_name.c_str(), py::none());
+  if (py::isinstance<py::none>(hook_obj)) {
     return nullptr;
   }
 
-  auto hook_obj = py::getattr(obj, hook_name.c_str());
   if (!py::isinstance<py::function>(hook_obj)) {
     MS_EXCEPTION(TypeError) << "The attribute '" << hook_name << "' from '" << py::str(obj) <<"' should be a function.";
   }

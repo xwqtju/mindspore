@@ -23,8 +23,8 @@
 #include <utility>
 #include <vector>
 
+#include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -79,6 +79,7 @@ class WithSavedTensorsHooks {
   explicit WithSavedTensorsHooks(const FuncGraphPtr &func_graph) {
     auto python_obj = func_graph->python_obj();
     if (python_obj == nullptr) {
+      MS_LOG(DEBUG) << "FuncGraph " << func_graph->ToString() << " does not have python_obj";
       return;
     }
 
@@ -91,6 +92,7 @@ class WithSavedTensorsHooks {
     auto unpack_fn = parse::ResolveSaveTensorHook(obj, FUNC_GRAPH_FLAG_UNPACK_FN);
 
     if (pack_fn == nullptr && unpack_fn == nullptr) {
+      MS_LOG(DEBUG) << "No saved tensors hooks found for " << func_graph->ToString();
       return;
     }
 
@@ -238,9 +240,6 @@ std::set<size_t> SavedTensorsIndices(const FuncGraphPtr &bprop) {
  * Additionally, if the bprop function does not reference any saved tensors (e.g., for element-wise ops
  * like `Add`), the function returns early without modification.
  *
- * To prevent dead-code elimination (DCE) from removing the packed tensors (which may have side effects),
- * a `Depend` node is inserted between the original output and a tuple of all packed tensors.
- *
  * @param k        The K graph to process. Must have the FUNC_GRAPH_FLAG_K flag.
  * @param manager  The graph manager used to safely update edges in the IR.
  * @return true    If hooks were successfully applied (i.e., hooks were active and saved tensors existed).
@@ -256,7 +255,11 @@ bool ApplySavedTensorsHooksOnK(const FuncGraphPtr &k, const FuncGraphManagerPtr 
   }
 
   auto fprop = GetFpropCNode(k);
-  MS_EXCEPTION_IF_NULL(fprop);
+  if (fprop == nullptr) {
+    MS_LOG(DEBUG) << "The fprop of k: " << k->ToString() << " is invalid.";  // eg: UpdateState
+    return false;
+  }
+
   auto out = fprop->input(kFProp_OutputIndex);
   auto bprop_env = fprop->input(kFProp_BPropEnvInputIndex);
   auto bprop_env_fg = GetValueNode<FuncGraphPtr>(bprop_env);
@@ -277,14 +280,8 @@ bool ApplySavedTensorsHooksOnK(const FuncGraphPtr &k, const FuncGraphManagerPtr 
   MS_LOG(DEBUG) << "Applying saved tensors pack hook, pack_fn: " << (pack_fn ? pack_fn->ToString() : "null")
                 << ", unpack_fn: " << (unpack_fn ? unpack_fn->ToString() : "null");
 
-  // Record packed tensors
-  AnfNodePtrList packed;
-  auto pack_tensor = [&k, &pack_fn, &packed](const AnfNodePtr &tensor) {
-    auto packed_tensor = (pack_fn == nullptr ? tensor : k->NewCNodeInOrder({NewValueNode(pack_fn), tensor}));
-    if (pack_fn != nullptr) {
-      (void)packed.emplace_back(packed_tensor);
-    }
-    return packed_tensor;
+  auto pack_tensor = [&k, &pack_fn](const AnfNodePtr &tensor) {
+    return (pack_fn == nullptr ? tensor : k->NewCNodeInOrder({NewValueNode(pack_fn), tensor}));
   };
 
   auto unpack_tensor = [&bprop_env_fg, &unpack_fn, &bprop_cnode](const AnfNodePtr &packed_tensor) {
@@ -310,11 +307,6 @@ bool ApplySavedTensorsHooksOnK(const FuncGraphPtr &k, const FuncGraphManagerPtr 
     manager->SetEdge(bprop_cnode, idx, unpacked_tensor);
   }
 
-  if (!packed.empty()) {
-    auto packed_tuple_node = k->NewCNodeInOrder(prim::kPrimMakeTuple, packed);
-    out = k->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), out, packed_tuple_node});
-    manager->SetEdge(fprop, 1, out);
-  }
 
   return true;
 }
@@ -329,7 +321,7 @@ bool ApplySavedTensorsHooksImpl(const AnfNodePtr &node, const FuncGraphManagerPt
 
   bool changed = false;
   if (auto graph = GetValueNode<FuncGraphPtr>(node); graph != nullptr) {
-    WithSavedTensorsHooks with_guard(graph);
+    WithSavedTensorsHooks with_scope(graph);
     if (graph->has_flag(FUNC_GRAPH_FLAG_K)) {
       changed |= ApplySavedTensorsHooksOnK(graph, manager);
       graph->erase_flag(FUNC_GRAPH_FLAG_K);
