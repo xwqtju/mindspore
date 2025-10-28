@@ -311,7 +311,6 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
     rank_id = GetRankId();
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     if (e2e_dump_enabled_callback()) {
-
       constexpr char kpath[] = "DumpJsonParserPath";
       static auto path_callback = callback::CommonCallback::GetInstance().GetCallback<std::string>(kpath);
       if (!path_callback) {

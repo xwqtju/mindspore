@@ -1689,7 +1689,6 @@ void MSBackendBase::CreateTensorArgs(const VectorRef &args, const GraphCompilerI
 
 #ifdef ENABLE_DEBUGGER
 void MSBackendBase::SetDebuggerInit() const {
-
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   constexpr char kInit[] = "DebuggerInit";

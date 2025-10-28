@@ -644,7 +644,8 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &, const std::string &, const std
                   << "please recompile source to enable it. See help of building script.";
 }
 #endif
-void DumpIRProtoWithSrcInfoDebugWholeStack(const FuncGraphPtr &func_graph, const std::string &suffix, const std::string &target_dir) {
+void DumpIRProtoWithSrcInfoDebugWholeStack(const FuncGraphPtr &func_graph, const std::string &suffix,
+                                           const std::string &target_dir) {
   DumpIRProtoWithSrcInfo(func_graph, suffix, target_dir, kDebugWholeStack);
 }
 }  // namespace mindspore
