@@ -40,7 +40,7 @@ class Storage {
   MapAllocatorPtr GetMapAllocator() const;
   const StorageBasePtr get_storage_base() const { return storage_base_; }
   StorageBasePtr get_mutable_storage_base() const { return storage_base_; }
-  void SetDeviceAddress(const device::DeviceAddressPtr device_data);
+  void SetDevicePointer(const DevicePointerPtr device_pointer);
 
  private:
   StorageBasePtr storage_base_;

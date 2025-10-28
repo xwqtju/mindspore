@@ -196,6 +196,8 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   } else {
     MS_LOG(WARNING) << "StoragePy_shareFd type_id:" << self_.GetTypeId();
     MS_LOG(WARNING) << "StoragePy_shareFd shape:" << self_.GetShapeVector();
+    MS_LOG(WARNING) << "StoragePy_shareFd nbytes:" << nbytes;
+
     std::string filename = NewShareMemoryHandle();
     MS_LOG(WARNING) << "StoragePy_shareFd filename:" << filename;
 
@@ -203,20 +205,14 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
     map_allocator = std::make_shared<MapAllocator>(filename, true, -1, nbytes);
     MS_LOG(WARNING) << "StoragePy_shareFd map_allocator init.";
 
-    auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
-                          .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
-                          .make_device_address();
-    // TODO: shared_ptr, or unique_ptr ?
-    std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
-    self_.SetDeviceAddress(device_address);
-    // auto storage_base = std::make_shared<StorageBase>(device_address);
-    // Storage storage = Storage(storage_base);
-    MS_LOG(WARNING) << "StoragePy_shareFd storage init.";
     {
       // copy data to share memory may take long time, so release gil
       pybind11::gil_scoped_release release_gil;
       // H2H copy
       MS_LOG(WARNING) << "StoragePy_shareFd begin huge_memcpy.";
+      MS_LOG(WARNING) << "StoragePy_shareFd DataPtr:" << self_.DataPtr();
+      MS_LOG(WARNING) << "StoragePy_shareFd MutableDataPtr:" << self_.MutableDataPtr();
+      MS_LOG(WARNING) << "StoragePy_shareFd map_allocator->data():" << map_allocator->data();
       auto memcpy_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(map_allocator->data()), static_cast<size_t>(nbytes),
                                             reinterpret_cast<uint8_t *>(self_.DataPtr()), static_cast<size_t>(nbytes));
       if (memcpy_ret != EOK) {
@@ -224,6 +220,15 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
       }
       MS_LOG(WARNING) << "StoragePy_shareFd end huge_memcpy.";
     }
+    auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
+                          .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+                          .make_device_address();
+    // TODO: shared_ptr, or unique_ptr ?
+    std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
+    self_.SetDevicePointer(std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->device_pointer());
+    // auto storage_base = std::make_shared<StorageBase>(device_address);
+    // Storage storage = Storage(storage_base);
+    MS_LOG(WARNING) << "StoragePy_shareFd storage init.";
 
   }
   PyObject *tuple_ret = PyTuple_New(4);
@@ -261,6 +266,7 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
     PyObject* item = PyList_GetItem(_shape, i);
     shape_vec.push_back(PyLong_AsLongLong(item));
   }
+  MS_LOG(WARNING) << "StoragePy_newSharedFd tmp_fd:" << tmp_fd << ", size:" << size << ", type_id:" << type_id << ", shape_vec:" << shape_vec;
 
   // duplicate the file descriptor, this is defensive operation to avoid that the original fd is released elsewhere
   int fd = dup(tmp_fd);

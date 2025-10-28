@@ -45,8 +45,8 @@ MapAllocatorPtr Storage::GetMapAllocator() const {
   return storage_base_->GetMapAllocator();
 }
 
-void Storage::SetDeviceAddress(const device::DeviceAddressPtr device_data) {
-  storage_base_->SetDeviceAddress(device_data);
+void Storage::SetDevicePointer(const DevicePointerPtr device_pointer) {
+  storage_base_->SetDevicePointer(device_pointer);
 }
 
 PyTypeObject* StoragePyClass = nullptr;

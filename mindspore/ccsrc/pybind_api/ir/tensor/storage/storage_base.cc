@@ -155,8 +155,8 @@ MapAllocatorPtr StorageBase::GetMapAllocator() const {
   return map_allocator;
 }
 
-void StorageBase::SetDeviceAddress(const device::DeviceAddressPtr device_data) {
-  device_data_ = device_data;
+void StorageBase::SetDevicePointer(const DevicePointerPtr device_pointer) {
+  device_data_->set_device_pointer(device_pointer);
 }
 
 }  // namespace mindspore
