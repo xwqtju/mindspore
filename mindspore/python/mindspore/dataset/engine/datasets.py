@@ -50,8 +50,7 @@ import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _get_ps_context, \
-    _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.dataset.engine.offload import GetOffloadModel
 from mindspore.communication.management import get_group_size
 from mindspore.dataset.transforms import c_transforms
@@ -2064,20 +2063,6 @@ class Dataset:
         """
         return self.get_dataset_size()
 
-    @staticmethod
-    def _update_data_shard(num_shards, shard_id):
-        """
-        Update the shard number and shard id if necessary.
-        This is normally used in distributed training mode like Parameter Server training.
-        """
-        # If this is in distributed execution mode,
-        # the shard number and shard id might need to be updated according to the process's rank or role.
-        worker_num = _get_ps_context("worker_num")
-        server_num = _get_ps_context("server_num")
-        if _is_role_pserver() and _enable_distributed_mindrt() and (worker_num != server_num):
-            num_shards = worker_num
-            shard_id = 0
-        return num_shards, shard_id
 
     def pre_parse(self, getter_mode):
         if getter_mode:
@@ -2399,7 +2384,6 @@ class MappableDataset(SourceDataset):
 
     def __init__(self, num_parallel_workers=None, sampler=None, num_samples=None, shuffle=None, num_shards=None,
                  shard_id=None, cache=None):
-        num_shards, shard_id = self._update_data_shard(num_shards, shard_id)
         if sampler is None:
             if shuffle is None or shuffle is True:
                 shuffle = Shuffle.GLOBAL

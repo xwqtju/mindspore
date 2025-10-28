@@ -23,7 +23,7 @@ from mindspore.log import _LogActionOnce
 from mindspore import log as logger
 from mindspore.parallel._utils import _is_in_auto_parallel_mode, _is_in_data_parallel_mode, \
     _is_in_hybrid_parallel_mode, SUPPORTED_TUPLE_IN_TUPLE_STRATEGY
-from mindspore.parallel._ps_context import _is_ps_mode, _is_role_sched
+from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel.shard import Layout
 from mindspore.common.api import _pynative_executor
 from mindspore.common.jit_context import jit_context
@@ -536,11 +536,6 @@ class Primitive(Primitive_):
         # This is because placing operators to arbitrary processes while other distributed training mode
         # is enabled is very unpredictable and may cause fatal error.
         # Some of these cases are under development and others should not be supported.
-        if _is_ps_mode():
-            raise RuntimeError(
-                "You are calling Primitive.place mixed with Parameter Server training. "
-                "This case is not supported yet. "
-                "Please call Primitive.place without Parameter Server training.")
         if _is_in_auto_parallel_mode() or _is_in_data_parallel_mode() or _is_in_hybrid_parallel_mode():
             raise RuntimeError(
                 "You are calling Primitive.place mixed with other parallel features: "

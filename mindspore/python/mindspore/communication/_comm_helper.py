@@ -22,8 +22,7 @@ import sys
 from sys import excepthook
 
 from mindspore import context
-from mindspore.parallel._ps_context import _is_role_sched, _is_ps_mode,\
-                                           _get_ps_context
+from mindspore.parallel._ps_context import _is_role_sched
 from mindspore import log as logger
 from mindspore._c_expression import CollectiveManager, set_cluster_exit_with_exception, MSContext, GroupOptions, \
     ParallelCommManager
@@ -151,14 +150,9 @@ def _check_mpi_envs():
 def _check_bypass_rank_id_and_size():
     '''
     Whether bypass calling c++ API to get rank id and size, instead, use fake rank id 0 and rank size 1.
-    This returns True when this process is Scheduler node or is Server node in old Parameter Server training mode.
+    This returns True when this process is Scheduler node.
     '''
-    if _is_role_sched():
-        return True
-    device_target = context.get_context("device_target")
-    if _is_ps_mode() and _get_ps_context("worker_num") == 1 and device_target == "Ascend":
-        return True
-    return False
+    return _is_role_sched()
 
 
 def _set_elegant_exit_handle():

@@ -66,7 +66,7 @@ from mindspore.parallel._cell_wrapper import get_allgather_cell, _single_paramet
 from mindspore.parallel._tensor import _reshape_param_data
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
-    _store_warm_up_ptr_by_tensor_list, _cache_enable
+    _store_warm_up_ptr_by_tensor_list
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
 from mindspore.parallel.checkpoint_transform import restore_group_info_list as new_restore_group_info_list
 from mindspore.parallel.checkpoint_transform import load_distributed_checkpoint as new_load_distributed_checkpoint
@@ -1770,8 +1770,6 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
 
 def _warm_up_host_cache_enabled(parameter_dict):
     """Warm up host cache enabled."""
-    if _cache_enable():
-        return True
     for key in parameter_dict.keys():
         if key.find(".__param_key__") != -1:
             return True
