@@ -36,9 +36,9 @@ void *WsAllocCallback(uint64_t size, void *user_data) {
 }
 }  // namespace
 
-void LazyFusionQueue::Push(const runtime::AsyncTaskPtr &task) {
+void LazyFusionQueue::Push(runtime::AsyncTaskPtr &&task) {
   FlushLazyFusion();
-  AsyncRQueue::Push(task);
+  AsyncRQueue::Push(std::move(task));
 }
 
 void LazyFusionQueue::Wait() {
@@ -234,7 +234,7 @@ void LazyFusionKernelAscend::Flush() {
     return;
   }
   // Async
-  auto task = std::make_shared<runtime::PyBoostDeviceTask>([this]() {
+  auto task = std::make_unique<runtime::PyBoostDeviceTask>([this]() {
     MS_LOG(INFO) << "Run device task dvm kernel start, kernel id is " << id() << " " << this;
     {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
@@ -325,7 +325,7 @@ void LazyFusionKernelAscend::Flush() {
     MS_LOG(INFO) << "Run device task dvm kernel end, kernel id is " << id() << " " << this;
   });
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-  runtime::Pipeline::Get().backend_stage()->runtime::AsyncRQueue::Push(task);  // No flush here
+  runtime::Pipeline::Get().backend_stage()->runtime::AsyncRQueue::Push(std::move(task));  // No flush here
 }
 
 std::pair<bool, uint32_t> LazyFusionKernelAscend::GetInputIdx(const TensorPtr &tensor) {

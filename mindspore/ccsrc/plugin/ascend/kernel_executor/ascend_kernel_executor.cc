@@ -1557,10 +1557,9 @@ void CustomizeCopyAscend(device::DeviceContext *device_context, const device::De
 
   if (runtime::Pipeline::Get().backend_stage()->CanPush()) {
     MS_LOG(DEBUG) << "Dispatch inplacecopy to backend queue";
-    kernel::pyboost::PyBoostUtils::DispatchRun(
-      std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_addr, output_addr, stream_id]() {
-        CustomizeCopyAscendInner(device_context, input_addr, output_addr, stream_id);
-      }));
+    kernel::pyboost::PyBoostUtils::DispatchRun([device_context, input_addr, output_addr, stream_id]() {
+      CustomizeCopyAscendInner(device_context, input_addr, output_addr, stream_id);
+    });
     return;
   }
 
