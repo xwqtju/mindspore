@@ -18,6 +18,7 @@
 #include <utility>
 #include "ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/value_utils.h"
 #include "view/split_tensor_strides_calc.h"
 
 namespace mindspore::ops {
