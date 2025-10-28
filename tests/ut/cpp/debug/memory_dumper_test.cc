@@ -21,6 +21,9 @@
 #include "utils/system/env.h"
 #define private public
 #include "include/utils/callback.h"
+#include "nlohmann/json.hpp"
+#include "utils/ms_utils.h"
+#include "include/backend/kernel_graph.h"
 #undef private
 
 namespace mindspore {
