@@ -493,29 +493,34 @@ bool HostCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressPtr
     return true;
   }
 
-  auto native_copu_func =
-    [dst_device_address, src_device_address]() {
-      if (src_device_address->GetSize() > dst_device_address->GetSize()) {
-        MS_LOG(WARNING) << "Please check whether need sync data, src size: " << src_device_address->GetSize()
-                        << ", dst size: " << dst_device_address->GetSize();
-        return true;
-      }
-      auto ret_code = memcpy_s(dst_ptr, src_device_address->GetSize(), src_ptr, src_device_address->GetSize());
-      // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
-      if (ret_code == ERANGE) {
-        MS_LOG(DEBUG) << "Copy for same type and return erange from device address:" << src_device_address->ToString()
-                      << " to:" << dst_device_address->ToString();
-        device::ConvertSameType(dst_device_address->GetMutablePtr(), src_device_address->GetMutablePtr(),
-                                dst_device_address->GetSize(), src_type_id);
-        return true;
-      } else if (ret_code != EOK) {
-        MS_LOG(ERROR) << "Failed to copy tensor from device address:" << src_device_address
-                      << " to :" << dst_device_address;
-        return false;
-      } else {
-        return true;
-      }
+  auto native_copu_func = [dst_device_address, src_device_address, src_metadata]() {
+    if (src_device_address->GetSize() > dst_device_address->GetSize()) {
+      MS_LOG(WARNING) << "Please check whether need sync data, src size: " << src_device_address->GetSize()
+                      << ", dst size: " << dst_device_address->GetSize();
+      return true;
     }
+    auto ret_code = memcpy_s(dst_device_address->GetDevicePtr(), src_device_address->GetSize(),
+                             src_device_address->GetDevicePtr(), src_device_address->GetSize());
+    // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
+    if (ret_code == ERANGE) {
+      MS_LOG(DEBUG) << "Copy for same type and return erange from device address:" << src_device_address->ToString()
+                    << " to:" << dst_device_address->ToString();
+      if (!src_metadata.is_enable) {
+        MS_LOG(EXCEPTION)
+          << "For large block memory copy on cpu, the input type id needs to be known, src device address:"
+          << src_device_address->ToString() << " dst:" << dst_device_address->ToString();
+      }
+      device::ConvertSameType(dst_device_address->GetMutablePtr(), src_device_address->GetMutablePtr(),
+                              dst_device_address->GetSize(), src_metadata.dtype_id_);
+      return true;
+    } else if (ret_code != EOK) {
+      MS_LOG(ERROR) << "Failed to copy tensor from device address:" << src_device_address
+                    << " to :" << dst_device_address;
+      return false;
+    } else {
+      return true;
+    }
+  };
 
   auto dst_ptr = dst_device_address->GetMutablePtr();
   auto src_ptr = src_device_address->GetMutablePtr();
