@@ -822,8 +822,16 @@ bool AsyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_ke
     {true, dst_kernel_tensor->format(), dst_kernel_tensor->dtype_id(), dst_kernel_tensor->GetShapeVector()});
 }
 
-bool SyncCopy(KernelTensor *const dst_kernel_tensor, const TensorPtr &src_tensor, size_t stream_id) { return true; }
-bool AsyncCopy(KernelTensor *const dst_kernel_tensor, const TensorPtr &src_tensor, size_t stream_id) { return true; }
-bool SyncCopy(const TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id) { return true; }
-bool AsyncCopy(const TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id) { return true; }
+bool SyncCopy(KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor, size_t stream_id) {
+  return true;
+}
+bool AsyncCopy(KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor, size_t stream_id) {
+  return true;
+}
+bool SyncCopy(const tensor::TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id) {
+  return true;
+}
+bool AsyncCopy(const tensor::TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id) {
+  return true;
+}
 }  // namespace mindspore::kernel

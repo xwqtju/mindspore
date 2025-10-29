@@ -590,13 +590,13 @@ RUNTIME_HARDWARE_EXPORT bool SyncCopy(KernelTensor *const dst_kernel_tensor, Ker
                                       size_t stream_id);
 RUNTIME_HARDWARE_EXPORT bool AsyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_kernel_tensor,
                                        size_t stream_id);
-RUNTIME_HARDWARE_EXPORT bool SyncCopy(KernelTensor *const dst_kernel_tensor, const TensorPtr &src_tensor,
+RUNTIME_HARDWARE_EXPORT bool SyncCopy(KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor,
                                       size_t stream_id);
-RUNTIME_HARDWARE_EXPORT bool AsyncCopy(KernelTensor *const dst_kernel_tensor, const TensorPtr &src_tensor,
+RUNTIME_HARDWARE_EXPORT bool AsyncCopy(KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor,
                                        size_t stream_id);
-RUNTIME_HARDWARE_EXPORT bool SyncCopy(const TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor,
+RUNTIME_HARDWARE_EXPORT bool SyncCopy(const tensor::TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor,
                                       size_t stream_id);
-RUNTIME_HARDWARE_EXPORT bool AsyncCopy(const TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor,
+RUNTIME_HARDWARE_EXPORT bool AsyncCopy(const tensor::TensorPtr &dst_tensor, KernelTensor *const src_kernel_tensor,
                                        size_t stream_id);
 
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
