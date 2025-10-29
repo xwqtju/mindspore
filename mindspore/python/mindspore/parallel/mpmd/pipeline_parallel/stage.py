@@ -111,7 +111,24 @@ class PipelineStage(ABC):
         self._shape_cache = []
         self._dyn_shape = dyn_shape
         self._shared_parameters = self._check_shared_parameters(shared_parameters)
+        self._virtual_chunk_num = 1
+
+    def init(self, virtual_chunk_num):
+        self._virtual_chunk_num = virtual_chunk_num
+        self._init_pp_group()
         self._sync_shared_parameters()
+
+    def _init_pp_group(self):
+        if self.pp_group is None:
+            rank_id = get_rank()
+            device_num = get_group_size()
+            real_stage_num = self.stage_num // self._virtual_chunk_num
+            device_num_per_stage = device_num // real_stage_num
+            rank_ids = [rank_id + device_num_per_stage * (i - self.stage_index) for i in range(real_stage_num)]
+            # if the names are the same, an error will be reported
+            pp_group = f"pipeline_group_{rank_ids}"
+            create_group(pp_group, rank_ids)
+            self.pp_group = pp_group
 
     def clear_cache(self):
         """clear cache."""
@@ -130,14 +147,7 @@ class PipelineStage(ABC):
     def _check_pp_group(self, group):
         """check the type of pipeline group, if it is None, perform default initialization."""
         if group is None:
-            rank_id = get_rank()
-            device_num = get_group_size()
-            device_num_per_stage = device_num // self.stage_num
-            rank_ids = [rank_id + device_num_per_stage * (i - self.stage_index) for i in range(self.stage_num)]
-            # if the names are the same, an error will be reported
-            pp_group = f"pipeline_group_{rank_ids}"
-            create_group(pp_group, rank_ids)
-            return pp_group
+            return None
         if not isinstance(group, str):
             raise TypeError("Argument 'group' must be type of str, but got type of {type(group)}.")
         return group
@@ -167,15 +177,20 @@ class PipelineStage(ABC):
         for shared_param_info in self._shared_parameters:
             param = shared_param_info.parameter
             shared_stage = shared_param_info.shared_stage
-            group, group_ranks = self._init_group(shared_stage)
+            group, group_ranks = self._init_shared_parameter_group(shared_stage)
             shared_param_info.group = group
             broadcast(param, group_ranks[0], group)
 
-    def _init_group(self, shared_stage):
+    def _global_rank(self, stage_index):
+        real_stage_num = self.stage_num // self._virtual_chunk_num
+        real_stage_index = stage_index % real_stage_num
+        return get_global_rank(self.pp_group, real_stage_index)
+
+    def _init_shared_parameter_group(self, shared_stage):
         """init group of shared parameter."""
         group_ranks = []
         for stage in shared_stage:
-            global_rank = get_global_rank(self.pp_group, stage)
+            global_rank = _global_rank(stage)
             group_ranks.append(global_rank)
         group = "group_" + str(group_ranks)
         create_group(group, group_ranks)
@@ -349,7 +364,7 @@ class PipelineStage(ABC):
         """Execute the forward recv operation."""
         recv_infos = []
         for idx in range(self._recv_num):
-            global_rank = get_global_rank(self.pp_group, self._src_stage[idx])
+            global_rank = _global_rank(self._src_stage[idx])
             recv_info = self._construct_forward_recv_info(micro_index, idx, global_rank)
             if micro_index not in self.args_recv_info:
                 recv_infos.append(recv_info)
@@ -381,7 +396,7 @@ class PipelineStage(ABC):
                 dst_stage = self._dst_stage[idx]
             else:
                 dst_stage = self._dst_stage[0]
-            global_rank = get_global_rank(self.pp_group, dst_stage)
+            global_rank = _global_rank(dst_stage)
             self._communicate_shape(global_rank, idx, tensor_send=cur_out)
             self._communicate_layout(global_rank, idx, tensor_send=cur_out)
             if self._has_backward:

@@ -16,6 +16,7 @@
 from abc import ABC, abstractmethod
 from enum import Enum, auto
 from ._utils import _MicroBatch
+from mindspore.parallel.mpmd import PipelineStage
 
 
 class MetaStepType(Enum):
@@ -102,6 +103,102 @@ class PipelineScheduleBase(ABC):
     @abstractmethod
     def run(self, *args, **kwargs):
         raise NotImplementedError
+
+
+class PipelineScheduleRuntime(ABC):
+    def __init__(self,
+                 stages,
+                 micro_batch_num,
+                 args_batch_dim,
+                 kwargs_batch_dim,
+                 output_concat_dim):
+        self.stages = self._check_stages(stages)
+        self.micro_batch_num = micro_batch_num
+        self.args_batch_dim = args_batch_dim
+        self.kwargs_batch_dim = kwargs_batch_dim
+        self.output_concat_dim = output_concat_dim
+        self.split_micro_batch = _MicroBatch(self.micro_batch_num, self._args_batch_dim, self._kwargs_batch_dim)
+        self._virtual_chunk_num = len(self.stages)
+        self._stage_dict = self.convert_stages_dict()
+
+    def convert_stages_dict(self):
+        stage_dict = {}
+        for stage in stages:
+            stage_dict[stage.stage_index] = stage
+        return stage_dict
+
+    def split_microbatches(self, args, kwargs):
+        if args or kwargs:
+            args_split, kwargs_split = self.split_micro_batch(args, kwargs)
+            return args_split, kwargs_split
+        return [[]] * self.micro_batch_num, [{}] * self.micro_batch_num
+
+    def _check_stages(self, stages):
+        if isinstance(stages, PipelineStage):
+            return [stages]
+        if isinstance(stages, (list, tuple)):
+            for stage in stages:
+                if not isinstance(stage, PipelineStage):
+                    raise TypeError(f"Argument 'stages' must be type of PipelineStage, \
+                                     list or tuple of PipelineStage, but got list or tuple of {type(stage)}.")
+            return stages
+        raise TypeError(f"Argument 'stages' must be type of PipelineStage, \
+                         list or tuple of PipelineStage, but got type of {type(stages)}.")
+
+    @abstractmethod
+    def construct_exec_order(self):
+        raise NotImplementedError
+
+    def _init_stages(self):
+        for stage in self.stages:
+            stage.init(self._virtual_chunk_num)
+
+    @abstractmethod
+    def run(self, *args, **kwargs):
+        raise NotImplementedError
+
+    def sync_shared_parameters_grad(self):
+        for stage in stages:
+            stage.sync_shared_parameters_grad()
+
+    def update_losses(self, stage_index, loss, losses):
+        if stage_index in losses:
+            losses[stage_index].append(loss)
+        else:
+            losses[stage_index] = [loss]
+
+    def update_grads(self, stage_index, grad, grads):
+        if stage_index in grads:
+            grads[stage_index].extend(grad)
+        else:
+            grads[stage_index] = grad
+
+    def run_microbatches(self, arg_mbs, kwarg_mbs, losses, grads):
+        real_stage_num = stages[0].stage_num // self._virtual_chunk_num
+        real_stage_index = stages[0].stage_index % real_stage_num
+        for cur_step in self.exec_order[real_stage_index]:
+            if cur_step is None:
+                continue
+            stage = self._stage_dict[cur_step.stage_index]
+            micro_index = cur_step.micro_index
+            if cur_step.type == MetaStepType.FWD_RECV:
+                stage.exec_fwd_recv_ops(micro_index)
+            if cur_step.type == MetaStepType.FWD:
+                out = stage.forward_one_chunk(micro_index, arg_mbs[micro_index], kwarg_mbs[micro_index])
+                self.update_losses(stage.stage_index, out, losses)
+            if cur_step.type == MetaStepType.FWD_SEND:
+                stage.exec_fwd_send_ops(micro_index)
+            if cur_step.type == MetaStepType.BWD_RECV:
+                stage.exec_bwd_recv_ops(micro_index)
+            if cur_step.type == MetaStepType.BWD:
+                if micro_index == self.micro_batch_num - 1:
+                    grad_out = stage.backward_one_chunk(micro_index, True)
+                    self.update_grads(stage.stage_index, grad_out, grads)
+                else:
+                    _ = stage.backward_one_chunk(micro_index)
+            if cur_step.type == MetaStepType.BWD_SEND:
+                stage.exec_bwd_send_ops(micro_index)
+        self.sync_shared_parameters_grad()
 
 
 class PipelineScheduleSingle(PipelineScheduleBase):
