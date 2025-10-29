@@ -181,12 +181,12 @@ DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, cons
 bool CPUResManager::SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                              size_t stream_id, const DeviceAddressMetaData &src_metadata,
                              const DeviceAddressMetaData &dst_metadata) const {
-  return HostCopy(dst_device_sync, src_device_sync);
+  return HostCopy(dst_device_sync, src_device_sync, src_metadata, dst_metadata);
 }
 bool CPUResManager::AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                               size_t stream_id, bool keep_src, const DeviceAddressMetaData &src_metadata,
                               const DeviceAddressMetaData &dst_metadata) const {
-  return HostCopy(dst_device_sync, src_device_sync);
+  return HostCopy(dst_device_sync, src_device_sync, src_metadata, dst_metadata);
 }
 
 bool CPUResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
