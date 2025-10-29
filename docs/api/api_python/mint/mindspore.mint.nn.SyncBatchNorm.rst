@@ -24,7 +24,7 @@ mindspore.mint.nn.SyncBatchNorm
         - **dtype** (:class:`mindspore.dtype`, 可选) - Parameters的dtype。默认值： ``None`` 。
 
     输入：
-        - **x** （Tensor） - :math:`(N, C_{in}, +)` 。
+        - **x** (Tensor) - :math:`(N, C_{in}, +)` 。
 
     输出：
         - **output** (Tensor) - 归一化后的Tensor，shape为 :math:`(N, C_{out}, +)` 。
