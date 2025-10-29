@@ -247,7 +247,7 @@ class GLU(Cell):
     .. math::
         {GLU}(a, b)= a \otimes \sigma(b)
 
-    where :math:'a' represents the first half of the 'input' split element, 
+    where :math:`a` represents the first half of the `input` split element, 
     and :math:'b' represents the other half of the 'input' split element.
 
     Here :math:`\sigma` is the sigmoid function, and :math:`\otimes` is the Hadamard product.
