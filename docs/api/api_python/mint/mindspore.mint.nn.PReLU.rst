@@ -3,7 +3,7 @@ mindspore.mint.nn.PReLU
 
 .. py:class:: mindspore.mint.nn.PReLU(num_parameters=1, init=0.25, dtype=None)
 
-    逐元素计算输入Tensor的PReLU（PReLU Activation Operator）激活函数。
+    逐元素计算输入tensor的PReLU（PReLU Activation Operator）激活函数。
 
     公式定义为：
 
