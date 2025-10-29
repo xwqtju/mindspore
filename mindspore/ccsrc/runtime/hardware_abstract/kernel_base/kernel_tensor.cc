@@ -813,7 +813,8 @@ bool SyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_ker
                   dst_metadata);
 }
 
-bool AsyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id) {
+bool AsyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id,
+               bool keep_src = true) {
   MS_EXCEPTION_IF_NULL(dst_kernel_tensor);
   MS_EXCEPTION_IF_NULL(src_kernel_tensor);
   MS_EXCEPTION_IF_NULL(dst_kernel_tensor->device_address());
@@ -822,8 +823,8 @@ bool AsyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_ke
                                         src_kernel_tensor->GetShapeVector()};
   DeviceAddressMetaData dst_metadata = {true, dst_kernel_tensor->format(), dst_kernel_tensor->dtype_id(),
                                         dst_kernel_tensor->GetShapeVector()};
-  return AsyncCopy(dst_kernel_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, src_metadata,
-                   dst_metadata);
+  return AsyncCopy(dst_kernel_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src,
+                   src_metadata, dst_metadata);
 }
 
 bool SyncCopy(KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor, size_t stream_id) {
