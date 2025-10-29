@@ -375,7 +375,7 @@ class LogSoftmaxExt(Cell):
         dim (int, optional): The axis to perform the Log softmax operation. Default: ``None`` .
 
     Returns:
-        output(Tensor): With the same shape as the input.
+        output(Tensor). With the same shape as the input.
 
     Raises:
         ValueError: If `dim` is not in range [-len(input.shape), len(input.shape)).
