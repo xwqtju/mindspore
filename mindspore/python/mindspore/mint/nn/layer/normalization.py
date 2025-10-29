@@ -489,7 +489,7 @@ class SyncBatchNorm(_BatchNorm):
         - **x** (Tensor) - :math:`(N, C_{in}, +)`.
 
     Outputs:
-        - **output** （Tensor）- the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
+        - **output** (Tensor) - the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
 
     Raises:
         ValueError: If `num_features` is less than 1.
