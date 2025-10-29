@@ -27,7 +27,7 @@ mindspore.mint.nn.SyncBatchNorm
         - **x** （Tensor） - :math:`(N, C_{in}, +)` 。
 
     输出：
-        - **output** （Tensor） - 归一化后的Tensor，shape为 :math:`(N, C_{out}, +)` 。
+        - **output** (Tensor) - 归一化后的Tensor，shape为 :math:`(N, C_{out}, +)` 。
 
     异常：
         - **ValueError** - `num_features` 小于1。
