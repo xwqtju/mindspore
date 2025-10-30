@@ -685,12 +685,12 @@ bool AscendResManager::AsyncCopy(const DeviceAddressPtr &dst_device_sync, const 
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
   if (dst_device_sync->GetDeviceType() == DeviceType::kAscend && src_device_sync->GetDeviceType() == DeviceType::kCPU) {
-    return AsyncHostToDevice(dst_device_sync, src_device_sync, stream_id, keep_src);
+    return AsyncHostToDevice(dst_device_sync, src_device_sync, stream_id, keep_src, src_metadata, dst_metadata);
   }
   if (dst_device_sync->GetDeviceType() == DeviceType::kCPU && src_device_sync->GetDeviceType() == DeviceType::kAscend) {
-    return AsyncDeviceToHost(dst_device_sync, src_device_sync, stream_id);
+    return AsyncDeviceToHost(dst_device_sync, src_device_sync, stream_id, src_metadata, dst_metadata);
   }
-  return AsyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id);
+  return AsyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id, src_metadata, dst_metadata);
 }
 
 namespace {
@@ -716,7 +716,7 @@ bool AscendResManager::SyncDeviceToHost(const DeviceAddressPtr &dst_device_sync,
                                         const DeviceAddressPtr &src_device_sync, size_t stream_id,
                                         const DeviceAddressMetaData &src_metadata,
                                         const DeviceAddressMetaData &dst_metadata) const {
-  if (!AsyncDeviceToHost(dst_device_sync, src_device_sync, stream_id)) {
+  if (!AsyncDeviceToHost(dst_device_sync, src_device_sync, stream_id, src_metadata, dst_metadata)) {
     return false;
   }
   return SyncStreamForCopy(this, stream_id);
@@ -726,7 +726,7 @@ bool AscendResManager::SyncHostToDevice(const DeviceAddressPtr &dst_device_sync,
                                         const DeviceAddressPtr &src_device_sync, size_t stream_id,
                                         const DeviceAddressMetaData &src_metadata,
                                         const DeviceAddressMetaData &dst_metadata) const {
-  if (!AsyncHostToDevice(dst_device_sync, src_device_sync, stream_id, false)) {
+  if (!AsyncHostToDevice(dst_device_sync, src_device_sync, stream_id, false, src_metadata, dst_metadata)) {
     return false;
   }
   return SyncStreamForCopy(this, stream_id);
@@ -736,7 +736,7 @@ bool AscendResManager::SyncDeviceToDevice(const DeviceAddressPtr &dst_device_syn
                                           const DeviceAddressPtr &src_device_sync, size_t stream_id,
                                           const DeviceAddressMetaData &src_metadata,
                                           const DeviceAddressMetaData &dst_metadata) const {
-  if (!AsyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id)) {
+  if (!AsyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id, src_metadata, dst_metadata)) {
     return false;
   }
   return SyncStreamForCopy(this, stream_id);
@@ -1003,12 +1003,12 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceAddressPtr &dst_device_sync
   // Check format.
   static const std::set<std::string> basic_format = {kOpFormat_NCHW, kOpFormat_DEFAULT, kOpFormat_NCDHW, kOpFormat_ND};
   if (basic_format.find(src_device_address->format()) == basic_format.end()) {
-    return CopyDeviceToHostForDiffFormat(dst_device_address, src_device_address, stream_id);
+    return CopyDeviceToHostForDiffFormat(dst_device_address, src_device_address, stream_id, src_metadata, dst_metadata);
   }
 
   // Check type.
   if (src_device_address->type_id() != dst_device_address->type_id()) {
-    return CopyDeviceToHostForDiffType(dst_device_address, src_device_address, stream_id);
+    return CopyDeviceToHostForDiffType(dst_device_address, src_device_address, stream_id, src_metadata, dst_metadata);
   }
 
   MS_LOG(DEBUG) << "Copy device to host, src device address:" << src_device_address->ToString()
@@ -1114,8 +1114,8 @@ bool AscendResManager::CopyHostToDeviceForDiffFormat(const DeviceAddress *dst_de
     return false;
   }
 
-  bool ret = CopyHostToDevice(dst_device_address, src_device_address, host_tmp.data(), dst_device_address->GetSize(),
-                              ACL_MEMCPY_HOST_TO_DEVICE, stream_id);
+  bool ret = CopyHostToDevice(dst_device_address, src_device_address, src_metadata, dst_metadata, host_tmp.data(),
+                              dst_device_address->GetSize(), ACL_MEMCPY_HOST_TO_DEVICE, stream_id);
   if (!ret) {
     MS_LOG(ERROR) << "Failed async copy";
     return false;
@@ -1155,8 +1155,8 @@ bool AscendResManager::CopyHostToDeviceForDiffType(const DeviceAddress *dst_devi
     }
   }
   // Sync device to host.
-  if (!CopyHostToDevice(dst_device_address, src_device_address, host_tmp.data(), dst_device_address->GetSize(),
-                        ACL_MEMCPY_HOST_TO_DEVICE, stream_id)) {
+  if (!CopyHostToDevice(dst_device_address, src_device_address, src_metadata, dst_metadata, host_tmp.data(),
+                        dst_device_address->GetSize(), ACL_MEMCPY_HOST_TO_DEVICE, stream_id)) {
     MS_LOG(ERROR) << "Failed async copy for src device address:" << src_device_address->ToString()
                   << " dst device address:" << dst_device_address->ToString();
     return false;
@@ -1187,12 +1187,12 @@ bool AscendResManager::AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync
   static const std::set<std::string> basic_format = {kOpFormat_NCHW, kOpFormat_DEFAULT, kOpFormat_NCDHW, kOpFormat_ND};
   if (basic_format.find(dst_device_address->format()) == basic_format.end() &&
       src_device_address->format() != dst_device_address->format()) {
-    return CopyHostToDeviceForDiffFormat(dst_device_address, src_device_address, stream_id);
+    return CopyHostToDeviceForDiffFormat(dst_device_address, src_device_address, stream_id, src_metadata, dst_metadata);
   }
 
   // Check type.
   if (src_device_address->type_id() != dst_device_address->type_id()) {
-    return CopyHostToDeviceForDiffType(dst_device_address, src_device_address, stream_id);
+    return CopyHostToDeviceForDiffType(dst_device_address, src_device_address, stream_id, src_metadata, dst_metadata);
   }
   if (src_device_address->GetSize() != dst_device_address->GetSize() &&
       dst_device_address->type_id() != kObjectTypeString) {
@@ -1201,9 +1201,9 @@ bool AscendResManager::AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync
   }
   MS_LOG(DEBUG) << "Copy host to device, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  return CopyHostToDevice(dst_device_address, src_device_address, src_device_address->GetDevicePtr(),
-                          src_device_address->GetSize(), ACL_MEMCPY_HOST_TO_DEVICE, stream_id,
-                          keep_src ? src_device_sync : nullptr);
+  return CopyHostToDevice(dst_device_address, src_device_address, src_metadata, dst_metadata,
+                          src_device_address->GetDevicePtr(), src_device_address->GetSize(), ACL_MEMCPY_HOST_TO_DEVICE,
+                          stream_id, keep_src ? src_device_sync : nullptr);
 }
 
 bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceAddressPtr &dst_device_sync,
@@ -1233,13 +1233,13 @@ bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceAddressP
     host_tmp = std::vector<uint8_t>(src_device_address->GetSize());
     host_device_address->SetDevicePtr(host_tmp.data());
   }
-  if (!SyncDeviceToHost(host_tensor->device_address(), src_device_sync, stream_id)) {
+  if (!SyncDeviceToHost(host_tensor->device_address(), src_device_sync, stream_id, src_metadata, dst_metadata)) {
     MS_LOG(ERROR)
       << "Sync device to device failed at the stage of sync device to intermediate Tensor, src device address:"
       << src_device_address->ToString();
     return false;
   }
-  if (!SyncHostToDevice(dst_device_sync, host_tensor->device_address(), stream_id)) {
+  if (!SyncHostToDevice(dst_device_sync, host_tensor->device_address(), stream_id, src_metadata, dst_metadata)) {
     MS_LOG(ERROR)
       << "Sync device to device failed at the stage of sync intermediate tensor to device, dst device address:"
       << dst_device_address->ToString();
@@ -1264,7 +1264,8 @@ bool AscendResManager::AsyncDeviceToDevice(const DeviceAddressPtr &dst_device_sy
                  << "), dst(format:" << dst_device_address->format()
                  << ", type_id:" << TypeIdLabel(dst_device_address->type_id())
                  << ", use the intermediate Tensor copy instead.";
-    return SyncDeviceToDeviceWithDiffFormatType(dst_device_sync, src_device_sync, stream_id);
+    return SyncDeviceToDeviceWithDiffFormatType(dst_device_sync, src_device_sync, stream_id, src_metadata,
+                                                dst_metadata);
   }
   MS_LOG(DEBUG) << "Copy device to device, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
