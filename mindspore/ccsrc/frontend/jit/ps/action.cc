@@ -2256,6 +2256,7 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
     if (common::GetCompileConfig("ENABLE_ELIMINATE_UNUSED_PARAMS") == "1") {
       (void)jit_passes.emplace_back(kUnusedParamsEliminate, EliminateUnusedParamsPass);
     }
+    (void)jit_passes.emplace_back(kMutableEliminate, MutableEliminatePass);
     (void)jit_passes.emplace_back(kEnvironConv, EnvironConversionPass);
     (void)jit_passes.emplace_back(kAddRecomputation, AddRecomputationPass);
     (void)jit_passes.emplace_back(kCseAfterRecomputation, OptAfterRecomputeGroup);
