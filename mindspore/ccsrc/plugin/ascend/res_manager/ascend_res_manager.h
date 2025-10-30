@@ -197,28 +197,41 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
 
  private:
   bool SyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                        size_t stream_id) const;
+                        size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                        const DeviceAddressMetaData &dst_metadata) const;
   bool SyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                        size_t stream_id) const;
+                        size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                        const DeviceAddressMetaData &dst_metadata) const;
   bool SyncDeviceToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                          size_t stream_id) const;
+                          size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                          const DeviceAddressMetaData &dst_metadata) const;
   bool AsyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                         size_t stream_id) const;
+                         size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                         const DeviceAddressMetaData &dst_metadata) const;
   bool AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                         size_t stream_id, bool keep_src) const;
+                         size_t stream_id, bool keep_src, const DeviceAddressMetaData &src_metadata,
+                         const DeviceAddressMetaData &dst_metadata) const;
   bool AsyncDeviceToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                           size_t stream_id) const;
+                           size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                           const DeviceAddressMetaData &dst_metadata) const;
   bool CopyDeviceToHostForDiffFormat(const DeviceAddress *dst_device_address, const DeviceAddress *src_device_address,
-                                     size_t stream_id) const;
+                                     size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                                     const DeviceAddressMetaData &dst_metadata) const;
   bool CopyDeviceToHostForDiffType(const DeviceAddress *dst_device_address, const DeviceAddress *src_device_address,
-                                   size_t stream_id) const;
+                                   size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                                   const DeviceAddressMetaData &dst_metadata) const;
   bool CopyHostToDeviceForDiffFormat(const DeviceAddress *dst_device_address, const DeviceAddress *src_device_address,
-                                     size_t stream_id) const;
+                                     size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                                     const DeviceAddressMetaData &dst_metadata) const;
   bool CopyHostToDeviceForDiffType(const DeviceAddress *dst_device_address, const DeviceAddress *src_device_address,
-                                   size_t stream_id) const;
+                                   size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                                   const DeviceAddressMetaData &dst_metadata) const;
   bool SyncDeviceToDeviceWithDiffFormatType(const DeviceAddressPtr &dst_device_sync,
-                                            const DeviceAddressPtr &src_device_sync, size_t stream_id) const;
+                                            const DeviceAddressPtr &src_device_sync, size_t stream_id,
+                                            const DeviceAddressMetaData &src_metadata,
+                                            const DeviceAddressMetaData &dst_metadata) const;
   bool CopyHostToDevice(const DeviceAddress *dst_device_address, const DeviceAddress *src_device_address,
+                        const DeviceAddressMetaData &src_metadata, const DeviceAddressMetaData &dst_metadata,
                         const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
                         const DeviceAddressPtr src_device_sync = nullptr) const;
   bool BaseCopy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
