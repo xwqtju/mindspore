@@ -565,35 +565,9 @@ void SetAttrForCell(const py::object &obj, const std::string &attr_name, FuncGra
   }
 }
 
-void SetSavedTensorsHooks(const py::object &obj, const py::object &construct_obj) {
-  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  auto unwraped_construct = python_adapter::CallPyModFn(mod, PYTHON_MOD_UNWRAP, construct_obj);
-
-  auto set_saved_tensors_hooks_on_cell = [&obj, &unwraped_construct](const char *name) {
-    auto fn = py::getattr(unwraped_construct, name, py::none());
-    if (fn.is_none()) {
-      return;
-    }
-    auto old_fn = py::getattr(obj, name, py::none());
-    if (!old_fn.is_none()) {
-      return;
-    }
-    py::setattr(obj, name, fn);
-    // Mark that this pack/unpack function was injected by a decorator,
-    // so it can be identified and cleaned up later if needed.
-    // See `ClearSavedTensorsHooksFromDeco`.
-    auto fn_from_deco = std::string(name) + std::string(CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO);
-    py::setattr(obj, fn_from_deco.c_str(), py::bool_(true));
-  };
-
-  set_saved_tensors_hooks_on_cell(FUNC_GRAPH_FLAG_PACK_FN);
-  set_saved_tensors_hooks_on_cell(FUNC_GRAPH_FLAG_UNPACK_FN);
-}
-
 ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list) {
   if (py::hasattr(obj, "construct")) {
     const auto &construct_obj = py::getattr(obj, "construct");
-    SetSavedTensorsHooks(obj, construct_obj);
     bool graph_mode = GraphPipelineCompiling();
     if (py::hasattr(construct_obj, "__trace_func__") && !graph_mode) {
       return prim::kPrimTraceGraph;

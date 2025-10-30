@@ -107,7 +107,7 @@ const char PYTHON_MOD_CHECK_IS_SUBCLASS[] = "check_is_subclass";
 const char PYTHON_MOD_GET_METHOD_INFO[] = "get_method_info";
 const char PYTHON_MOD_CAN_CONSTANT_FOLD[] = "can_constant_fold";
 const char PYTHON_MOD_HOOK_WRAPPER[] = "hook_wrapper";
-const char PYTHON_MOD_UNWRAP[] = "unwrap";
+const char PYTHON_MOD_GET_ORIGINAL_CELL_CONSTRUCT[] = "get_original_cell_construct";
 
 const char PYTHON_PARSE_GET_ARGS[] = "get_args";
 const char PYTHON_PARSE_GET_ARGS_DEFAULT_VALUES[] = "get_args_default_values";
@@ -216,7 +216,6 @@ const char CELL_JIT_BACKWARD_PRE_HOOK[] = "_jit_backward_pre_hook";
 const char CELL_BACKWARD_HOOK[] = "_backward_hook";
 const char CELL_JIT_BACKWARD_HOOK[] = "_jit_backward_hook";
 const char CELL_COMPILE_PHASE[] = "compile_phase";
-const char CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO[] = "_from_deco";
 
 // Define ref tensor user data keys.
 const char REF_TENSOR_BACKWARD_HOOK[] = "backward_hook";

@@ -664,7 +664,8 @@ FuncGraphPtr ResolveSaveTensorHook(const py::object &obj, const std::string &hoo
   }
 
   if (!py::isinstance<py::function>(hook_obj)) {
-    MS_EXCEPTION(TypeError) << "The attribute '" << hook_name << "' from '" << py::str(obj) <<"' should be a function.";
+    MS_EXCEPTION(TypeError) << "The attribute '" << hook_name << "' from '" << py::str(obj)
+                            << "' should be a function.";
   }
   auto hook_func = parse::ParsePythonCode(hook_obj);
   MS_EXCEPTION_IF_NULL(hook_func);
@@ -806,6 +807,16 @@ void MarkDeferInlineForSavedTensorsHooks(const AnfNodePtr &resolved_node, const 
 
   auto mark_when_has_hook = [&func_graph, &obj](const char *py_attr_name) {
     if (!py::hasattr(obj, py_attr_name)) {
+      py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+      auto construct_obj = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_ORIGINAL_CELL_CONSTRUCT, obj);
+      if (construct_obj.is_none()) {
+        return;
+      }
+      auto attr_obj = py::getattr(construct_obj, py_attr_name, py::none());
+      if (attr_obj.is_none()) {
+        return;
+      }
+      func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
       return;
     }
     func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);

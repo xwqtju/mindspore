@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 import pytest
+import types
 import numpy as np
 import mindspore as ms
-from mindspore import register_saved_tensors_hooks
+from mindspore import register_saved_tensors_hooks, disable_saved_tensors_hooks
 from mindspore.nn import Cell
 from mindspore import dtype as mstype
 from mindspore import Tensor, nn, ops, Parameter
@@ -45,7 +46,17 @@ def unpack2(tensor):
     print("unpack2 ", tensor)
     return tensor + NUMBER_5
 
+def mem_pack1(tensor):
+    print("mempack1 ", tensor)
+    tensor.add_(NUMBER_2)
+    return tensor
 
+def mem_unpack1(tensor):
+    print("mem_unpack1 ", tensor)
+    tensor.add_(NUMBER_3)
+    return tensor
+
+@register_saved_tensors_hooks(mem_pack1, mem_unpack1)
 def mul_power(x1, x2, p):
     x = x1 * x2
     y = ops.pow(x, p)
@@ -56,13 +67,14 @@ class MulPowNet(nn.Cell):
     def __init__(self) -> None:
         super().__init__()
 
+    @register_saved_tensors_hooks(mem_pack1, mem_unpack1)
     def construct(self, x1, x2, p):
         return mul_power(x1, x2, p)
 
 
-np_x1 = np.float32(2)
-np_x2 = np.float32(3)
-np_p = np.float32(4)
+np_x1 = np.float32(NUMBER_2)
+np_x2 = np.float32(NUMBER_3)
+np_p = np.float32(NUMBER_4)
 
 x1 = ms.Tensor(np_x1, dtype=mstype.float32)
 x2 = ms.Tensor(np_x2, dtype=mstype.float32)
@@ -77,6 +89,10 @@ def test_saved_tensors_hooks_forward_only(net):
     Description: Test saved tensors hooks by running forward only.
     Expectation: The pack and unpack hooks are not invoked since no tensors are saved for backward.
     """
+    # We use our local `x1`, `x2`, `p` as `mem_pack1` may modify them.
+    x1 = ms.Tensor(np_x1, dtype=mstype.float32)
+    x2 = ms.Tensor(np_x2, dtype=mstype.float32)
+    p = ms.Tensor(np_p, dtype=mstype.float32)
     out = ms.jit(net)(x1, x2, p)
     assert np.allclose(out.asnumpy(), np.power(np_x1 * np_x2, np_p))
 
@@ -187,6 +203,89 @@ def test_saved_tensors_hooks_multi_prims():
     assert np.allclose(out[1].asnumpy(), expected_dx2)
     assert np.allclose(out[2].asnumpy(), expected_dp)
 
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_saved_tensors_hooks_multiple_saves():
+    """
+    Feature: saved tensors hooks.
+    Description: Test custom pack/unpack hooks when intermediate tensors (e.g., x and y) are
+                 saved multiple times during forward execution (e.g., used by multiple
+                 backward-requiring ops). The hooks should be invoked correctly for each save,
+                 and the unpacked values must be consistently used in gradient computation.
+    Expectation: Gradients computed with JIT and saved tensors hooks match the expected values
+                 derived using the unpacked (hook-modified) intermediates, even when x and y
+                 are saved and unpacked more than once.
+    """
+    @register_saved_tensors_hooks(pack2, unpack2)
+    def foo(x, y):
+        return x * y
+
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def net(x1, x2, p):
+        x = x1 * x2
+        y = ops.pow(x, p)
+        o = foo(x, y)
+        return o
+
+    out = ms.jit(ms.grad(net, grad_position=(0, 1, 2)))(x1, x2, p)
+
+    np_x = np_x1 * np_x2
+    np_y = np.power(np_x, np_p)
+
+    unpacked_x1 = np_x1 + NUMBER_2 + NUMBER_3
+    unpacked_x2 = np_x2 + NUMBER_2 + NUMBER_3
+    unpacked_x = np_x + NUMBER_2 + NUMBER_3
+    unpacked_p = np_p + NUMBER_2 + NUMBER_3
+    unpacked_y = np_y + NUMBER_2 + NUMBER_3
+    unpacked_foo_x = np_x + NUMBER_4 + NUMBER_5
+    unpacked_foo_y = np_y + NUMBER_4 + NUMBER_5
+
+    expected_d_foo_x = unpacked_foo_y
+    expected_d_foo_y = unpacked_foo_x
+    expected_dx = expected_d_foo_x + unpacked_p * np.power(unpacked_x, unpacked_p - 1) * expected_d_foo_y
+    expected_dx1 = unpacked_x2 * expected_dx
+    expected_dx2 = unpacked_x1 * expected_dx
+    expected_dp = unpacked_y * np.log(unpacked_x) * expected_d_foo_y
+
+    assert np.allclose(out[0].asnumpy(), expected_dx1)
+    assert np.allclose(out[1].asnumpy(), expected_dx2)
+    assert np.allclose(out[2].asnumpy(), expected_dp)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_saved_tensors_hooks_multi_outs():
+    """
+    Feature: saved tensors hooks.
+    Description: Test saved tensors hooks in a function that returns multiple outputs,
+                 where intermediate tensors (e.g., x = x1 * x2) are saved and used in backward.
+    Expectation: The pack hook is called during forward to save intermediates,
+                 and the unpack hook is correctly applied during backward,
+                 resulting in accurate gradients for all inputs.
+    """
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def net(x1, x2, p):
+        x = x1 * x2
+        y = ops.pow(x, p)
+        return x1, x2, p, x, y, y
+
+    out = ms.jit(ms.grad(net, grad_position=(0, 1, 2)))(x1, x2, p)
+
+    np_x = np_x1 * np_x2
+    np_y = np.power(np_x, np_p)
+
+    unpacked_x1 = np_x1 + NUMBER_2 + NUMBER_3
+    unpacked_x2 = np_x2 + NUMBER_2 + NUMBER_3
+    unpacked_x = np_x + NUMBER_2 + NUMBER_3
+    unpacked_p = np_p + NUMBER_2 + NUMBER_3
+    unpacked_y = np_y + NUMBER_2 + NUMBER_3
+
+    expected_dx = 1 + 2 * unpacked_p * np.power(unpacked_x, unpacked_p - 1)
+    expected_dx1 = unpacked_x2 * expected_dx
+    expected_dx2 = unpacked_x1 * expected_dx
+    expected_dp = 1 + 2 * unpacked_y * np.log(unpacked_x)
+
+    assert np.allclose(out[0].asnumpy(), expected_dx1)
+    assert np.allclose(out[1].asnumpy(), expected_dx2)
+    assert np.allclose(out[2].asnumpy(), expected_dp)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_saved_tensors_hooks_multiple_independent_functions():
@@ -534,6 +633,7 @@ class GradJitNetRegOverJit(nn.Cell):
     def construct(self, x1, x2):
         return self.foo(x1, x2)
 
+
 class GradJitNetRegJitOverReg(nn.Cell):
     def __init__(self) -> None:
         super().__init__()
@@ -581,11 +681,11 @@ def test_saved_tensors_hooks_grad_jit(net):
     expected_dx2 = unpacked_x1 * expected_dx
     expected_dp = unpacked_y * np.log(unpacked_x)
 
-    print(out)
 
     assert np.allclose(out[0].asnumpy(), expected_dx1)
     assert np.allclose(out[1].asnumpy(), expected_dx2)
     assert np.allclose(out[2].asnumpy(), expected_dp)
+
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('net_cls', [GradJitNetRegOverJit, GradJitNetRegJitOverReg])
@@ -709,6 +809,500 @@ def test_cell_register_saved_tensors_hooks_mixed_registration():
     unpacked_x = np_x + NUMBER_4 + NUMBER_5
     unpacked_p = np_p + NUMBER_4 + NUMBER_5
     unpacked_y = np_y + NUMBER_4 + NUMBER_5
+
+    expected_dx = unpacked_p * np.power(unpacked_x, unpacked_p - 1)
+    expected_dx1 = unpacked_x2 * expected_dx
+    expected_dx2 = unpacked_x1 * expected_dx
+    expected_dp = unpacked_y * np.log(unpacked_x)
+
+    assert np.allclose(out[0][0].asnumpy(), expected_dx1)
+    assert np.allclose(out[0][1].asnumpy(), expected_dx2)
+    assert np.allclose(out[1][0].asnumpy(), expected_dp)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_cell_register_saved_tensors_hooks_with_mem_side_effect():
+    """
+    Feature: saved tensors hooks.
+    Description: Test saved tensors hooks with memory side effects (e.g., modifying tensor
+                 values during pack/unpack) applied via decorator on a Cell's construct method.
+                 The hooks alter saved intermediates (e.g., x, y), and these modified values
+                 must be used in gradient computation.
+    Expectation: Computed gradients match the analytical derivatives derived using the
+                 unpacked (hook-modified) intermediate tensors, confirming that side-effecting
+                 hooks are correctly integrated into the backward pass.
+    """
+    class MulPowerNet(Cell):
+        def __init__(self) -> None:
+            super().__init__()
+            self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+        def bar(self, x):
+            return ops.pow(x, self.p)
+
+        def foo(self, x1, x2):
+            return self.bar(x1 * x2)
+
+        @register_saved_tensors_hooks(mem_pack1, mem_unpack1)
+        def construct(self, x1, x2):
+            return self.foo(x1, x2)
+
+    # We use our local `x1`, `x2` as `mem_pack1` may modify them.
+    x1 = ms.Tensor(np_x1, dtype=mstype.float32)
+    x2 = ms.Tensor(np_x2, dtype=mstype.float32)
+
+    net = MulPowerNet()
+    out = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+
+    np_x = np_x1 * np_x2
+    np_y = np.power(np_x, np_p)
+
+    unpacked_x1 = np_x1 + NUMBER_2 + NUMBER_3
+    unpacked_x2 = np_x2 + NUMBER_2 + NUMBER_3
+    unpacked_x = np_x + NUMBER_2 + NUMBER_3
+    unpacked_p = np_p + NUMBER_2 + NUMBER_3
+    unpacked_y = np_y + NUMBER_2 + NUMBER_3
+
+    expected_dx = unpacked_p * np.power(unpacked_x, unpacked_p - 1)
+    expected_dx1 = unpacked_x2 * expected_dx
+    expected_dx2 = unpacked_x1 * expected_dx
+    expected_dp = unpacked_y * np.log(unpacked_x)
+
+    print (out)
+    print (expected_dx1, expected_dx2, expected_dp)
+
+    assert np.allclose(out[0][0].asnumpy(), expected_dx1)
+    assert np.allclose(out[0][1].asnumpy(), expected_dx2)
+    assert np.allclose(out[1][0].asnumpy(), expected_dp)
+
+
+def pack(tensor):
+    return tensor + NUMBER_2
+
+
+def unpack(tensor):
+    return tensor + NUMBER_3
+
+
+fake_dx1 = ms.Tensor(np.float32(NUMBER_2), dtype=mstype.float32)
+fake_dx2 = ms.Tensor(np.float32(NUMBER_3), dtype=mstype.float32)
+fake_dp = ms.Tensor(np.float32(NUMBER_4), dtype=mstype.float32)
+
+
+class CellCustomBpropNet1(Cell):
+    def __init__(self) -> None:
+        super().__init__()
+
+    def bar(self, x, p):
+        return ops.pow(x, p)
+
+    def foo(self, x1, x2, p):
+        return self.bar(x1 * x2, p)
+
+    @register_saved_tensors_hooks(pack, unpack)
+    def construct(self, x1, x2, p):
+        return self.foo(x1, x2, p)
+
+    def bprop(self, x1, x2, p, out, dout):
+        return fake_dx1, fake_dx2, fake_dp
+
+
+class CellCustomBpropNet2(Cell):
+    def __init__(self) -> None:
+        super().__init__()
+
+    def bar(self, x, p):
+        return ops.pow(x, p)
+
+    def foo(self, x1, x2, p):
+        return self.bar(x1 * x2, p)
+
+    @register_saved_tensors_hooks(pack, unpack)
+    def construct(self, x1, x2, p):
+        return self.foo(x1, x2, p)
+
+    def bprop(self, x1, x2, p, out, dout):
+        return x2, x1, x1 + x2
+
+
+class CellCustomBpropNet3(Cell):
+    def __init__(self) -> None:
+        super().__init__()
+
+    def bar(self, x, p):
+        return ops.pow(x, p)
+
+    def foo(self, x1, x2, p):
+        return self.bar(x1 * x2, p)
+
+    @register_saved_tensors_hooks(pack, unpack)
+    def construct(self, x1, x2, p):
+        return self.foo(x1, x2, p)
+
+    def bprop(self, x1, x2, p, out, dout):
+        return p, x2, x1
+
+
+class CellCustomBpropNet4(Cell):
+    def __init__(self) -> None:
+        super().__init__()
+
+    def bar(self, x, p):
+        return ops.pow(x, p)
+
+    def foo(self, x1, x2, p):
+        return self.bar(x1 * x2, p)
+
+    @register_saved_tensors_hooks(pack, unpack)
+    def construct(self, x1, x2, p):
+        return self.foo(x1, x2, p)
+
+    def bprop(self, x1, x2, p, out, dout):
+        return p + out, x2, x1
+
+
+class CellCustomBpropNet5(Cell):
+    def __init__(self) -> None:
+        super().__init__()
+
+    def bar(self, x, p):
+        return ops.pow(x, p)
+
+    def foo(self, x1, x2, p):
+        return self.bar(x1 * x2, p)
+
+    @register_saved_tensors_hooks(pack, unpack)
+    def construct(self, x1, x2, p):
+        return self.foo(x1, x2, p)
+
+    def bprop(self, x1, x2, p, out, dout):
+        return p + out + dout, x2 + out + dout, x1 + out + dout
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('net_cls, expected', [
+    (CellCustomBpropNet1,(
+        np.float32(NUMBER_2),
+        np.float32(NUMBER_3),
+        np.float32(NUMBER_4))),
+    (CellCustomBpropNet2,(
+        np_x2 + NUMBER_2 + NUMBER_3,
+        np_x1 + NUMBER_2 + NUMBER_3,
+        np_x1 + NUMBER_2 + NUMBER_3 + np_x2 + NUMBER_2 + NUMBER_3)),
+    (CellCustomBpropNet3, (
+        np_p + NUMBER_2 + NUMBER_3,
+        np_x2 + NUMBER_2 + NUMBER_3,
+        np_x1 + NUMBER_2 + NUMBER_3)),
+    (CellCustomBpropNet4, (
+        np_p + NUMBER_2 + NUMBER_3 + np.power(np_x1 * np_x2, np_p) + NUMBER_2 + NUMBER_3,
+        np_x2 + NUMBER_2 + NUMBER_3,
+        np_x1 + NUMBER_2 + NUMBER_3)),
+    (CellCustomBpropNet5, (
+        np_p + NUMBER_2 + NUMBER_3 + np.power(np_x1 * np_x2, np_p) + NUMBER_2 + NUMBER_3 + 1,
+        np_x2 + NUMBER_2 + NUMBER_3 + np.power(np_x1 * np_x2, np_p) + NUMBER_2 + NUMBER_3 + 1,
+        np_x1 + NUMBER_2 + NUMBER_3 + np.power(np_x1 * np_x2, np_p) + NUMBER_2 + NUMBER_3 + 1)),
+])
+def test_saved_tensors_hooks_custom_cell_hooks(net_cls, expected):
+    """
+    Feature: saved_tensors_hooks.
+    Description: Test custom backward propagation in a Cell when @register_saved_tensors_hooks is applied to construct. 
+                The pack and unpack functions modify saved tensors by adding constants, which affects the values of 
+                input tensors available in bprop.
+    Expectation: The gradients returned by bprop should reflect the original logic (e.g., returning inputs, outputs,
+                or constants), with all tensor values adjusted by the combined offset from pack (+NUMBER_2) and
+                unpack (+NUMBER_3).
+    """
+    net = net_cls()
+    out = ms.jit(ms.grad(net, grad_position=(0, 1, 2)))(x1, x2, p)
+    assert np.allclose(out[0].asnumpy(), expected[0])
+    assert np.allclose(out[1].asnumpy(), expected[1])
+    assert np.allclose(out[2].asnumpy(), expected[2])
+
+
+NUMBER_6 = 6.0
+def tensor_hook(grad):
+    return grad + NUMBER_6
+
+
+class TensorHookNet(nn.Cell):  # aka. InsertGraidentOf
+    def __init__(self):
+        super().__init__()
+        self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+    @register_saved_tensors_hooks(pack2, unpack2)
+    def bar(self, x):
+        x.register_hook(tensor_hook)
+        return ops.pow(x, self.p)
+
+    def foo(self, x1, x2):
+        return self.bar(x1 * x2)
+
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def construct(self, x1, x2):
+        return self.foo(x1, x2)
+
+
+class DictGetItemNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+    @register_saved_tensors_hooks(pack2, unpack2)
+    def bar(self, x):
+        dic = {"6x": NUMBER_6 * x}
+        return ops.pow(x, self.p) + dic["6x"]
+
+    def foo(self, x1, x2):
+        return self.bar(x1 * x2)
+
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def construct(self, x1, x2):
+        return self.foo(x1, x2)
+
+
+class TupleGetItemNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+    @register_saved_tensors_hooks(pack2, unpack2)
+    def bar(self, x):
+        tpl = (x, NUMBER_6 * x)
+        return ops.pow(x, self.p) + tpl[-1]
+
+    def foo(self, x1, x2):
+        return self.bar(x1 * x2)
+
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def construct(self, x1, x2):
+        return self.foo(x1, x2)
+
+
+class DependNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+    @register_saved_tensors_hooks(pack2, unpack2)
+    def bar(self, x):
+        tenso6x = NUMBER_6 * x
+        tmp = print("Hello World")
+        tenso6x = ops.Depend()(tenso6x, tmp)
+        return ops.pow(x, self.p) + tenso6x
+
+    def foo(self, x1, x2):
+        return self.bar(x1 * x2)
+
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def construct(self, x1, x2):
+        return self.foo(x1, x2)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('net_cls', [TensorHookNet, DictGetItemNet, TupleGetItemNet, DependNet])
+def test_saved_tensors_hooks_with_special_prim(net_cls):
+    """
+    Feature: Saved tensors hooks.
+    Description: 
+        Test that saved tensors hooks (pack/unpack) work correctly in forward and backward
+        passes when the network contains special primitives such as:
+        - Tensor.register_hook (InsertGradientOf)
+        - Dict getitem
+        - Tuple getitem
+        - Depend
+
+        The hooks should properly pack tensors during forward and unpack them during backward,
+        ensuring correct gradient computation.
+
+    Expectation: 
+        The computed gradients (dx1, dx2, dp) match the expected values derived from
+        the unpacked tensors, verifying that saved tensors hooks are applied correctly
+        even in the presence of special primitives.
+    """
+
+    net = net_cls()
+    out = ms.jit(ms.grad(net, grad_position=(0, 1),  weights=net.trainable_params()))(x1, x2)
+
+    np_x = np_x1 * np_x2
+    np_y = np.power(np_x, np_p)
+
+    unpacked_x1 = np_x1 + NUMBER_2 + NUMBER_3
+    unpacked_x2 = np_x2 + NUMBER_2 + NUMBER_3
+    unpacked_x = np_x + NUMBER_4 + NUMBER_5
+    unpacked_p = np_p + NUMBER_4 + NUMBER_5
+    unpacked_y = np_y + NUMBER_4 + NUMBER_5
+
+    expected_dx = unpacked_p * np.power(unpacked_x, unpacked_p - 1) + NUMBER_6
+    expected_dx1 = unpacked_x2 * expected_dx
+    expected_dx2 = unpacked_x1 * expected_dx
+    expected_dp = unpacked_y * np.log(unpacked_x)
+
+    assert np.allclose(out[0][0].asnumpy(), expected_dx1)
+    assert np.allclose(out[0][1].asnumpy(), expected_dx2)
+    assert np.allclose(out[1][0].asnumpy(), expected_dp)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_disable_saved_tensors_hooks():
+    """
+    Feature: saved tensors hooks.
+    Description: Test that saved tensors hooks applied via decorator on a function can be
+                 disabled using `disable_saved_tensors_hooks`, so subsequent gradient
+                 computation uses original (unmodified) intermediate tensors.
+    Expectation: After disabling hooks, gradients match the analytical results computed
+                 without any pack/unpack transformation.
+    """
+    @register_saved_tensors_hooks(pack1, unpack1)
+    def net(x1, x2, p):
+        return ops.pow(x1 * x2, p)
+
+    _ = ms.jit(ms.grad(net, grad_position=(0, 1, 2)))(x1, x2, p)
+
+    net = disable_saved_tensors_hooks(net)
+    out = ms.jit(ms.grad(net, grad_position=(0, 1, 2)))(x1, x2, p)
+
+    np_x = np_x1 *np_x2
+    np_y = np.power(np_x, np_p)
+
+    expected_dx = np_p * np.power(np_x, np_p - 1)
+    expected_dx1 = np_x2 * expected_dx
+    expected_dx2 = np_x1 * expected_dx
+    expected_dp = np_y * np.log(np_x)
+
+    assert np.allclose(out[0].asnumpy(), expected_dx1)
+    assert np.allclose(out[1].asnumpy(), expected_dx2)
+    assert np.allclose(out[2].asnumpy(), expected_dp)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_cell_disable_saved_tensors_hooks():
+    """
+    Feature: saved tensors hooks.
+    Description: Test disabling saved tensors hooks registered at the Cell level via
+                 `register_saved_tensors_hooks`. After disabling, the backward pass should
+                 no longer apply pack/unpack transformations to saved intermediates.
+    Expectation: Gradients computed after disabling hooks match the expected values derived
+                 from original (non-hook-modified) forward intermediates.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+        def bar(self, x):
+            return ops.pow(x, self.p)
+
+        def foo(self, x1, x2):
+            return self.bar(x1 * x2)
+
+        def construct(self, x1, x2):
+            return self.foo(x1, x2)
+
+    net = Net()
+    net.register_saved_tensors_hooks(pack1, unpack1)
+    _ = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+    net.disable_saved_tensors_hooks()
+
+    out = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+    np_x = np_x1 *np_x2
+    np_y = np.power(np_x, np_p)
+
+    expected_dx = np_p * np.power(np_x, np_p - 1)
+    expected_dx1 = np_x2 * expected_dx
+    expected_dx2 = np_x1 * expected_dx
+    expected_dp = np_y * np.log(np_x)
+
+    assert np.allclose(out[0][0].asnumpy(), expected_dx1)
+    assert np.allclose(out[0][1].asnumpy(), expected_dx2)
+    assert np.allclose(out[1][0].asnumpy(), expected_dp)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_disable_saved_tensors_hooks_on_cell():
+    """
+    Feature: saved tensors hooks.
+    Description: Test disabling saved tensors hooks that are applied via decorator directly
+                 on the `construct` method of a Cell. The disabling is done by replacing
+                 the bound method with a hook-free version using `types.MethodType`.
+    Expectation: After replacement, gradient computation uses original tensor values (no
+                 pack/unpack), and results match analytical derivatives without hook effects.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+        def bar(self, x):
+            return ops.pow(x, self.p)
+
+        def foo(self, x1, x2):
+            return self.bar(x1 * x2)
+
+        @register_saved_tensors_hooks(pack1, unpack1)
+        def construct(self, x1, x2):
+            return self.foo(x1, x2)
+
+    net = Net()
+    _ = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+    net.construct = types.MethodType(disable_saved_tensors_hooks(Net.construct), net)
+
+    out = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+    np_x = np_x1 *np_x2
+    np_y = np.power(np_x, np_p)
+
+    expected_dx = np_p * np.power(np_x, np_p - 1)
+    expected_dx1 = np_x2 * expected_dx
+    expected_dx2 = np_x1 * expected_dx
+    expected_dp = np_y * np.log(np_x)
+
+    assert np.allclose(out[0][0].asnumpy(), expected_dx1)
+    assert np.allclose(out[0][1].asnumpy(), expected_dx2)
+    assert np.allclose(out[1][0].asnumpy(), expected_dp)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_cell_disable_saved_tensors_and_hooks_on_cell():
+    """
+    Feature: saved tensors hooks.
+    Description: Test a scenario where a Cell has both class-level hooks (via
+                 `register_saved_tensors_hooks`) and method-level hooks (via decorator on
+                 `construct`). After calling `disable_saved_tensors_hooks()` on the Cell,
+                 only the class-level hooks are removed, while the method-level hooks remain
+                 active and affect gradient computation.
+    Expectation: Gradients reflect the pack/unpack behavior from the decorator on `construct`
+                 (i.e., unpacked values are used), and match the expected results derived
+                 using hook-modified intermediates.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.p = Parameter(Tensor(np_p, dtype=mstype.float32))
+
+        def bar(self, x):
+            return ops.pow(x, self.p)
+
+        def foo(self, x1, x2):
+            return self.bar(x1 * x2)
+
+        @register_saved_tensors_hooks(pack1, unpack1)
+        def construct(self, x1, x2):
+            return self.foo(x1, x2)
+
+    net = Net()
+    net.register_saved_tensors_hooks(pack2, unpack2)
+    _ = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+    net.disable_saved_tensors_hooks()
+
+    out = ms.jit(ms.grad(net, grad_position=(0, 1), weights=net.trainable_params()))(x1, x2)
+
+    np_x = np_x1 * np_x2
+    np_y = np.power(np_x, np_p)
+
+    unpacked_x1 = np_x1 + NUMBER_2 + NUMBER_3
+    unpacked_x2 = np_x2 + NUMBER_2 + NUMBER_3
+    unpacked_x = np_x + NUMBER_2 + NUMBER_3
+    unpacked_p = np_p + NUMBER_2 + NUMBER_3
+    unpacked_y = np_y + NUMBER_2 + NUMBER_3
 
     expected_dx = unpacked_p * np.power(unpacked_x, unpacked_p - 1)
     expected_dx1 = unpacked_x2 * expected_dx

@@ -88,6 +88,19 @@ class WithSavedTensorsHooks {
       return;
     }
     auto obj = py_obj_wrapper->obj();
+
+    auto pack_fn_obj = py::getattr(obj, FUNC_GRAPH_FLAG_PACK_FN, py::none());
+    auto unpack_fn_obj = py::getattr(obj, FUNC_GRAPH_FLAG_UNPACK_FN, py::none());
+
+    if (pack_fn_obj.is_none() && unpack_fn_obj.is_none()) {
+      py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+      auto construct_obj = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_ORIGINAL_CELL_CONSTRUCT, obj);
+      if (construct_obj.is_none()) {
+        return;
+      }
+      obj = construct_obj;
+    }
+
     auto pack_fn = parse::ResolveSaveTensorHook(obj, FUNC_GRAPH_FLAG_PACK_FN);
     auto unpack_fn = parse::ResolveSaveTensorHook(obj, FUNC_GRAPH_FLAG_UNPACK_FN);
 
@@ -293,47 +306,6 @@ bool ApplySavedTensorsHooksImpl(const AnfNodePtr &node, const FuncGraphManagerPt
   return changed;
 }
 
-// This function scans all function graphs managed by the given FuncGraphManager and removes
-// any pack/unpack hook functions that were automatically injected by Python decorators.
-// Such hooks are marked with special attributes (e.g., _saved_tensors_pack_fn_hook_from_deco),
-// which are set during decoration in `SetSavedTensorsHooks`. Here, we reset the hook attributes
-// to `None` and delete the marker attributes to avoid unintended persistence or interference
-// in subsequent compilation or execution phases.
-void ClearSavedTensorsHooksFromDeco(const FuncGraphManagerPtr &manager) {
-  MS_EXCEPTION_IF_NULL(manager);
-  auto all_nodes = manager->all_nodes();
-  for (const auto &node : all_nodes) {
-    auto fg = GetValueNode<FuncGraphPtr>(node);
-    if (fg == nullptr) {
-      continue;
-    }
-
-    auto python_obj = fg->python_obj();
-    if (python_obj == nullptr) {
-      continue;
-    }
-
-    auto py_obj_wrapper = python_obj->cast<parse::PyObjectWrapperPtr>();
-    if (py_obj_wrapper == nullptr) {
-      continue;
-    }
-    auto obj = py_obj_wrapper->obj();
-
-    auto pack_from_deco =
-      std::string(FUNC_GRAPH_FLAG_PACK_FN) + std::string(parse::CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO);
-    if (py::hasattr(obj, pack_from_deco.c_str())) {
-      py::setattr(obj, FUNC_GRAPH_FLAG_PACK_FN, py::none());
-      py::delattr(obj, pack_from_deco.c_str());
-    }
-    auto unpack_from_deco =
-      std::string(FUNC_GRAPH_FLAG_UNPACK_FN) + std::string(parse::CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO);
-    if (py::hasattr(obj, unpack_from_deco.c_str())) {
-      py::setattr(obj, FUNC_GRAPH_FLAG_UNPACK_FN, py::none());
-      py::delattr(obj, unpack_from_deco.c_str());
-    }
-  }
-}
-
 /**
  * @brief Apply saved tensors hooks to the whole graph.
  *
@@ -348,7 +320,6 @@ bool ApplySavedTensorsHooks(const FuncGraphPtr &root, const opt::OptimizerPtr &o
 
   std::unordered_set<AnfNodePtr> visited;
   auto changed = ApplySavedTensorsHooksImpl(NewValueNode(root), manager, visited);
-  ClearSavedTensorsHooksFromDeco(manager);
   return changed;
 }
 }  // namespace irpass
