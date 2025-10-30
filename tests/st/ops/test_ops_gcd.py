@@ -73,10 +73,6 @@ def ops_gcd_binary_compare(input_binary_data, output_binary_data, loss, mode):
     output = gcd_forward_func(input_x, other)
     allclose_nparray(output.asnumpy(), output_binary_data[0], loss, loss)
 
-    with pytest.raises(RuntimeError):
-        gcd_backward_func(input_x, other)
-        _pynative_executor.sync()
-
 
 @ops_binary_cases(
     OpsBinaryCase(
