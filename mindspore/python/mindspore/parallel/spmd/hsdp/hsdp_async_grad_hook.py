@@ -105,23 +105,39 @@ class HSDPAsyncGradHook(HSDPGradHook):
     def _get_async_param_partial_sharded_hook(self, hsdp_param):
         """get hook for partial sharded param."""
         def grad_reduce_scatter_hook(grad):
-            output, _ = comm.reduce_scatter_tensor(grad, group=hsdp_param.sharded_group_name, async_op=False)
-            return comm.all_reduce(output, group=hsdp_param.unsharded_group_name, async_op=True)
+            reduce_scatter_stream = hsdp_context.get_reduce_scatter_stream()
+            all_reduce_stream = hsdp_context.get_all_reduce_stream()
+            with ms.runtime.StreamCtx(reduce_scatter_stream):
+                output, _ = comm.reduce_scatter_tensor(grad, group=hsdp_param.sharded_group_name, async_op=True)
+
+            with ms.runtime.StreamCtx(all_reduce_stream):
+                all_reduce_stream.wait_stream(reduce_scatter_stream)
+                return comm.all_reduce(output, group=hsdp_param.unsharded_group_name, async_op=True)
 
         def grad_acc_reduce_scatter_hook(grad):
             ops.assign_add(hsdp_param.acc_grad, grad)
             if not self.requires_grad_sync:
                 return grad, None
-            output, _ = comm.reduce_scatter_tensor(hsdp_param.acc_grad, group=hsdp_param.sharded_group_name,
-                                                   async_op=False)
-            return comm.all_reduce(output, group=hsdp_param.unsharded_group_name, async_op=True)
+            reduce_scatter_stream = hsdp_context.get_reduce_scatter_stream()
+            all_reduce_stream = hsdp_context.get_all_reduce_stream()
+            with ms.runtime.StreamCtx(reduce_scatter_stream):
+                output, _ = comm.reduce_scatter_tensor(hsdp_param.acc_grad, group=hsdp_param.sharded_group_name,
+                                                       async_op=True)
+            with ms.runtime.StreamCtx(all_reduce_stream):
+                all_reduce_stream.wait_stream(reduce_scatter_stream)
+                return comm.all_reduce(output, group=hsdp_param.unsharded_group_name, async_op=True)
 
         def grad_reduce_scatter_acc_hook(grad):
-            output, _ = comm.reduce_scatter_tensor(grad, group=hsdp_param.sharded_group_name, async_op=False)
-            ops.assign_add(hsdp_param.acc_grad, output)
-            if not self.requires_grad_sync:
-                return grad, None
-            return comm.all_reduce(hsdp_param.acc_grad, group=hsdp_param.unsharded_group_name, async_op=True)
+            reduce_scatter_stream = hsdp_context.get_reduce_scatter_stream()
+            all_reduce_stream = hsdp_context.get_all_reduce_stream()
+            with ms.runtime.StreamCtx(reduce_scatter_stream):
+                output, _ = comm.reduce_scatter_tensor(grad, group=hsdp_param.sharded_group_name, async_op=True)
+            with ms.runtime.StreamCtx(all_reduce_stream):
+                all_reduce_stream.wait_stream(reduce_scatter_stream)
+                ops.assign_add(hsdp_param.acc_grad, output)
+                if not self.requires_grad_sync:
+                    return output, None
+                return comm.all_reduce(output, group=hsdp_param.unsharded_group_name, async_op=True)
 
         if not self.requires_acc_grad:
             grad_hook = grad_reduce_scatter_hook
