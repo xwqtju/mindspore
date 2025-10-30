@@ -820,7 +820,7 @@ def test_cell_register_saved_tensors_hooks_mixed_registration():
     assert np.allclose(out[1][0].asnumpy(), expected_dp)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_cell_register_saved_tensors_hooks_with_mem_side_effect():
     """
     Feature: saved tensors hooks.
