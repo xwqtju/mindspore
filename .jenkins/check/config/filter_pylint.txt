@@ -307,6 +307,7 @@
 "mindspore/tests/st/tensor/test_setitem.py"                                                             "multiple-statements"
 "mindspore/tests/st/ops/test_ops_lin_space_ext.py"                                                      "not-callable"
 "mindspore/tests/st/ops/test_ops_cosh.py"                                                               "not-callable"
+"mindspore/tests/st/ops/test_ops_concat.py"                                                             "missing-function-docstring"
 
 #MindSpore Lite
 "mindspore/mindspore/ops/kernel/cpu/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"
