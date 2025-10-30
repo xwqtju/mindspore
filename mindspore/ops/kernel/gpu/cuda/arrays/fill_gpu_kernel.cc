@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace kernel {
 #define FILL_GPU_REG(MS_T, MS_U, MS_V, T) \
-  {KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_U).AddOutputAttr(MS_V), &FillGpuKernelMod::LaunchKernel<T>}
+  { KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_U).AddOutputAttr(MS_V), &FillGpuKernelMod::LaunchKernel<T> }
 
 template <typename T>
 T FillGpuKernelMod::GetInputDataFromDevice(const std::vector<KernelTensor *> &inputs, size_t idx,
@@ -108,7 +108,7 @@ int FillGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
     return ret;
   }
   auto shape = outputs.at(kIndex0)->GetShapeVector();
-  input_elements_ = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+  input_elements_ = std::accumulate(shape.begin(), shape.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   auto workspace_size = sizeof(double);
   workspace_size_list_.emplace_back(workspace_size);
 

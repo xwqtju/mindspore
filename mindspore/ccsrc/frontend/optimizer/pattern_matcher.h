@@ -739,7 +739,8 @@ class PConstant : public PBase<PConstant<T> > {
       return nullptr;
     }
     ShapeVector tensor_out_shape = new_tensor_ptr->shape();
-    int data_out_size = std::accumulate(tensor_out_shape.begin(), tensor_out_shape.end(), 1, std::multiplies<int>());
+    int data_out_size =
+      std::accumulate(tensor_out_shape.begin(), tensor_out_shape.end(), static_cast<int>(1), std::multiplies<int>());
     size_t mem_size = GetTypeByte(new_tensor_ptr->Dtype()) * LongToSize(new_tensor_ptr->ElementsNum());
     char *data = static_cast<char *>(new_tensor_ptr->data_c());
 
@@ -828,8 +829,8 @@ class PConstant : public PBase<PConstant<T> > {
       if (std::any_of(tensor_out_shape.begin(), tensor_out_shape.end(), [](int64_t i) { return i < 0; })) {
         return nullptr;
       }
-      size_t data_out_size =
-        LongToSize(std::accumulate(tensor_out_shape.begin(), tensor_out_shape.end(), 1, std::multiplies<int64_t>()));
+      size_t data_out_size = LongToSize(std::accumulate(tensor_out_shape.begin(), tensor_out_shape.end(),
+                                                        static_cast<int64_t>(1), std::multiplies<int64_t>()));
       if ((tensor_ptr_1->DataSize() > 1) && (tensor_ptr_1->DataSize() != data_out_size)) {
         return nullptr;
       }

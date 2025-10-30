@@ -71,12 +71,12 @@ int LayerNormGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                       << "to the dimension of input_x, but got begin_norm_axis: " << LongToSize(begin_norm_axis)
                       << ", the dimension of input_x: " << input_shape.size();
   }
-  input_row_ =
-    std::accumulate(input_shape.begin(), input_shape.begin() + LongToSize(begin_norm_axis), 1, std::multiplies<int>());
-  input_col_ =
-    std::accumulate(input_shape.begin() + LongToSize(begin_norm_axis), input_shape.end(), 1, std::multiplies<int>());
-  param_dim_ =
-    std::accumulate(input_shape.begin() + LongToSize(begin_params_axis), input_shape.end(), 1, std::multiplies<int>());
+  input_row_ = std::accumulate(input_shape.begin(), input_shape.begin() + LongToSize(begin_norm_axis),
+                               static_cast<int>(1), std::multiplies<int>());
+  input_col_ = std::accumulate(input_shape.begin() + LongToSize(begin_norm_axis), input_shape.end(),
+                               static_cast<int>(1), std::multiplies<int>());
+  param_dim_ = std::accumulate(input_shape.begin() + LongToSize(begin_params_axis), input_shape.end(),
+                               static_cast<int>(1), std::multiplies<int>());
   return ret;
 }
 

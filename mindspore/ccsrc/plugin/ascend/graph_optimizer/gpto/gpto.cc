@@ -2094,7 +2094,8 @@ size_t CalculateVectorCost(const CNodePtr &cnode) {
   ShapeVector shape_1 = common::AnfAlgo::GetOutputInferShape(kernel_with_index_1.first, kernel_with_index_1.second);
   const TypeId type_1 = common::AnfAlgo::GetOutputInferDataType(kernel_with_index_1.first, 0);
   size_t type_size_1 = GetDataTypeSize(type_1);
-  size_t compute_count = std::accumulate(shape_1.cbegin(), shape_1.cend(), 1, std::multiplies<size_t>{});
+  size_t compute_count =
+    std::accumulate(shape_1.cbegin(), shape_1.cend(), static_cast<size_t>(1), std::multiplies<size_t>{});
   const double kLatency = 0.5;
   const size_t kParallel = 128;
   cost = kLatency + (compute_count * type_size_1 / kParallel);
@@ -2189,7 +2190,7 @@ size_t CalculateCommCost(const CNodePtr &cnode) {
     }
 
     size_t type_size = GetDataTypeSize(type);
-    cost += std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>()) * type_size;
+    cost += std::accumulate(shape.begin(), shape.end(), static_cast<size_t>(1), std::multiplies<size_t>()) * type_size;
   }
 
   if (output_num > 1) {
@@ -2205,7 +2206,8 @@ size_t CalculateCommCost(const CNodePtr &cnode) {
       }
 
       size_t type_size = GetDataTypeSize(type);
-      cost += std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>()) * type_size;
+      cost +=
+        std::accumulate(shape.begin(), shape.end(), static_cast<size_t>(1), std::multiplies<size_t>()) * type_size;
     }
   }
 

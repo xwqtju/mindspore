@@ -94,7 +94,8 @@ int MeshgridCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
       return static_cast<int>(KRET_RESIZE_FAILED);
     }
   }
-  output_element_ = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<size_t>());
+  output_element_ =
+    std::accumulate(output_shape_.begin(), output_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   workspace_size_list_.push_back(output_element_ * unit_size_);
   return static_cast<int>(KRET_OK);
 }

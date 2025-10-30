@@ -50,9 +50,12 @@ int MaxPoolGradGradWithArgmaxCpuKernelMod::Resize(const std::vector<KernelTensor
 
   auto in_shapes = inputs[0]->GetShapeVector();
   auto out_shapes = outputs[0]->GetShapeVector();
-  output_elements_ = std::accumulate(out_shapes.begin(), out_shapes.end(), 1, std::multiplies<size_t>());
-  input_batch_stride_ = std::accumulate(in_shapes.begin() + 1, in_shapes.end(), 1, std::multiplies<size_t>());
-  output_batch_stride_ = std::accumulate(out_shapes.begin() + 1, out_shapes.end(), 1, std::multiplies<size_t>());
+  output_elements_ =
+    std::accumulate(out_shapes.begin(), out_shapes.end(), static_cast<size_t>(1), std::multiplies<size_t>());
+  input_batch_stride_ =
+    std::accumulate(in_shapes.begin() + 1, in_shapes.end(), static_cast<size_t>(1), std::multiplies<size_t>());
+  output_batch_stride_ =
+    std::accumulate(out_shapes.begin() + 1, out_shapes.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   return KRET_OK;
 }
 

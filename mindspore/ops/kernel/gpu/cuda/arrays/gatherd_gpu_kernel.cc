@@ -117,8 +117,8 @@ int GatherDGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
   dim_ = static_cast<size_t>(dim);
 
   rank_ = input_shapes.size();
-  index_num_ =
-    static_cast<size_t>(std::accumulate(index_shapes.begin(), index_shapes.end(), 1, std::multiplies<int64_t>()));
+  index_num_ = static_cast<size_t>(
+    std::accumulate(index_shapes.begin(), index_shapes.end(), static_cast<int64_t>(1), std::multiplies<int64_t>()));
 
   if (input_shapes.size() > kMaxShapeRank) {
     MS_LOG(INTERNAL_EXCEPTION) << "The kernel GatherD only support Tensor whose rank is less than " << kMaxShapeRank

@@ -62,8 +62,8 @@ bool InSequenceCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inp
     return true;
   }
 
-  size_t element_index_size =
-    static_cast<size_t>(std::accumulate(ele_shape_.begin(), ele_shape_.end(), 1, std::multiplies<int64_t>()));
+  size_t element_index_size = static_cast<size_t>(
+    std::accumulate(ele_shape_.begin(), ele_shape_.end(), static_cast<int64_t>(1), std::multiplies<int64_t>()));
   for (size_t i = 0; i < static_cast<size_t>(len_seq); ++i) {
     bool res = true;
     for (size_t j = 0; j < element_index_size; ++j) {

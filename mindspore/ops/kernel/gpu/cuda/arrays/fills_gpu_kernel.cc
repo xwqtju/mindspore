@@ -77,7 +77,7 @@ int FillsGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     return ret;
   }
   auto shape = inputs.at(kIndex0)->GetShapeVector();
-  input_elements_ = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+  input_elements_ = std::accumulate(shape.begin(), shape.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   auto workspace_size = sizeof(float);
   workspace_size_list_.emplace_back(workspace_size);
   return KRET_OK;

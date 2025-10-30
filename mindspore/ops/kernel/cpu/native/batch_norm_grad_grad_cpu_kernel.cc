@@ -51,9 +51,11 @@ int BatchNormGradGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   (void)std::transform(x_shape.begin(), x_shape.end(), std::back_inserter(x_shape_), LongToSize);
   std::vector<int64_t> scale_shape = inputs.at(kIndex2)->GetShapeVector();
   (void)std::transform(scale_shape.begin(), scale_shape.end(), std::back_inserter(scale_shape_), LongToSize);
-  x_num_ = static_cast<int>(std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies<size_t>()));
+  x_num_ = static_cast<int>(
+    std::accumulate(x_shape_.begin(), x_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>()));
   N_num_ = static_cast<int>(x_shape_[0]);
-  C_num_ = static_cast<int>(std::accumulate(scale_shape_.begin(), scale_shape_.end(), 1, std::multiplies<size_t>()));
+  C_num_ = static_cast<int>(
+    std::accumulate(scale_shape_.begin(), scale_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>()));
   CHW_num_ = static_cast<int>(x_num_ / N_num_);
   NHW_num_ = static_cast<int>(x_num_ / C_num_);
   HW_num_ = static_cast<int>(NHW_num_ / N_num_);

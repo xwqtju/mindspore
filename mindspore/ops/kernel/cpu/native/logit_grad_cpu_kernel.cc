@@ -50,8 +50,8 @@ int LogitGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   input_dtype_ = inputs[kIndex0]->dtype_id();
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  input_elements_ =
-    static_cast<size_t>(std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>()));
+  input_elements_ = static_cast<size_t>(
+    std::accumulate(input_shape_.begin(), input_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>()));
   return KRET_OK;
 }
 

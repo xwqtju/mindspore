@@ -92,7 +92,8 @@ bool MaxPoolGradWithArgmaxV2CpuKernelMod::LaunchKernel(const std::vector<KernelT
   const int64_t grads_width = grads_shape_.at(kIndexWidth);
   const int64_t y_height = y_shape_.at(kIndexHeight);
   const int64_t y_width = y_shape_.at(kIndexWidth);
-  const int64_t y_nchw = std::accumulate(y_shape_.begin(), y_shape_.end(), 1, std::multiplies<int64_t>());
+  const int64_t y_nchw =
+    std::accumulate(y_shape_.begin(), y_shape_.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
 
   auto valid_ksize_list = GetValidAttr(ksize_list_);
   auto valid_strides_list = GetValidAttr(strides_list_);

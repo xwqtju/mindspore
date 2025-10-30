@@ -61,7 +61,8 @@ bool LuUnpackGradCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTens
   auto L_grad_output_data = GetDeviceAddress<T>(outputs, kIndex0);
   auto U_grad_output_data = GetDeviceAddress<T>(outputs, kIndex1);
   auto LU_data_dims = LU_data_shape_.size();
-  int64_t LU_data_elem_num = std::accumulate(LU_data_shape_.begin(), LU_data_shape_.end(), 1, std::multiplies<int>());
+  int64_t LU_data_elem_num =
+    std::accumulate(LU_data_shape_.begin(), LU_data_shape_.end(), static_cast<int>(1), std::multiplies<int>());
   int64_t LU_data_height = LU_data_shape_[LU_data_dims - 2];
   int64_t LU_data_width = LU_data_shape_[LU_data_dims - 1];
   auto LU_data_stride = LU_data_height * LU_data_width;

@@ -53,9 +53,12 @@ int ApplyAddSignGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                                                    inputs[kIndex2]->GetDeviceShapeVector().end());
   std::vector<int64_t> gradient_shape_ = std::vector<int64_t>(inputs[kIndex6]->GetDeviceShapeVector().begin(),
                                                               inputs[kIndex6]->GetDeviceShapeVector().end());
-  t_elements_ = std::accumulate(variable_shape_.begin(), variable_shape_.end(), 1, std::multiplies<size_t>());
-  s_elements_ = std::accumulate(learning_rate_shape_.begin(), learning_rate_shape_.end(), 1, std::multiplies<size_t>());
-  g_elements_ = std::accumulate(gradient_shape_.begin(), gradient_shape_.end(), 1, std::multiplies<size_t>());
+  t_elements_ =
+    std::accumulate(variable_shape_.begin(), variable_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
+  s_elements_ = std::accumulate(learning_rate_shape_.begin(), learning_rate_shape_.end(), static_cast<size_t>(1),
+                                std::multiplies<size_t>());
+  g_elements_ =
+    std::accumulate(gradient_shape_.begin(), gradient_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   is_null_input_ = (t_elements_ == 0 || s_elements_ == 0 || g_elements_ == 0);
   if (is_null_input_) {
     return 0;
