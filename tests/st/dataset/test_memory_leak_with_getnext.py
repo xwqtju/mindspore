@@ -22,9 +22,6 @@ import time
 import numpy as np
 
 import mindspore.dataset as ds
-from mindspore.dataset.transforms import transforms
-import mindspore.dataset.vision as vision
-from mindspore.dataset.vision import Inter
 from mindspore import Tensor, context
 from mindspore.ops import operations as P
 from mindspore.common.api import _cell_graph_executor

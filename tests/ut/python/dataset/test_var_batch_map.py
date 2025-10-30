@@ -866,10 +866,10 @@ def test_generator_with_batch_sampler_dynamic_shape_without_label_with_collate_f
             """len"""
             return self.num_samples
 
-    def collate_fn(datas):
+    def collate_fn(data_list):
         """collate_fn"""
         tmp_data = []
-        for data in datas:
+        for data in data_list:
             data1 = ds.transforms.vision.Resize((128, 28))(data)
             tmp_data.append(data1)
         return tmp_data
@@ -927,11 +927,11 @@ def test_generator_with_batch_sampler_static_shape_without_label_with_map():
             """len"""
             return self.num_samples
 
-    def collate_fn(datas):
+    def collate_fn(data_list):
         """collate_fn"""
         trans_data = []
 
-        for data in datas:
+        for data in data_list:
             data = ds.transforms.vision.Resize((10, 10))(data)
             data = ds.transforms.vision.AdjustSharpness(2)(data)
             data = ds.transforms.vision.CenterCrop(size=2)(data)

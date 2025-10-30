@@ -21,10 +21,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 import mindspore.dataset as ds
 from mindspore import log as logger
-import mindspore.dataset.vision as vision
+from mindspore.dataset import vision
 import mindspore.common.dtype as mstype
-import mindspore.dataset as ds
-import mindspore.dataset.transforms as transforms
+from mindspore.dataset import transforms
 from mindspore.dataset.vision import Border
 from mindspore.dataset.vision import Inter
 import mindspore.dataset.vision.utils as mode
@@ -872,7 +871,7 @@ def test_cifar100_pk_sampler():
     Expectation: The dataset is processed as expected
     """
     logger.info("Test Cifar100Dataset with PKSampler")
-    golden = [i for i in range(20)]
+    golden = list(range(20))
     sampler = ds.PKSampler(1)
     data = ds.Cifar100Dataset(DATA_DIR_100, sampler=sampler)
     num_iter = 0
@@ -1179,7 +1178,7 @@ def test_cifar10_with_udf_sampler():
         '''test'''
 
         def __init__(self):
-            super(MySampler, self).__init__()
+            super().__init__()
             # at this stage, self.dataset_size and self.num_samples are not yet known
             self.cnt = 0
 

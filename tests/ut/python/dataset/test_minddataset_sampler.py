@@ -23,16 +23,14 @@ import mindspore.dataset as ds
 from mindspore import log as logger
 from mindspore.dataset import Shuffle
 from mindspore.mindrecord import FileWriter
-from util import config_get_set_seed
-import mindspore.dataset.vision as vision
+from mindspore.dataset import vision
 import mindspore.common.dtype as mstype
-import mindspore.dataset as ds
-import mindspore.dataset.transforms as transforms
-from mindspore.dataset.vision import Border as Border
-from mindspore.dataset.vision import Inter as Inter
+from mindspore.dataset import transforms
+from mindspore.dataset.vision import Border
+from mindspore.dataset.vision import Inter
 from mindspore.dataset.callback import DSCallback
 import mindspore.dataset.vision.utils as mode
-from mindspore.dataset import Shuffle
+from util import config_get_set_seed
 
 FILES_NUM = 4
 CV_DIR_NAME = "../data/mindrecord/testImageNetData"
@@ -68,10 +66,10 @@ def add_and_remove_cv_file():
             os.remove("{}".format(x))
             os.remove("{}.db".format(x))
         raise error
-    else:
-        for x in paths:
-            os.remove("{}".format(x))
-            os.remove("{}.db".format(x))
+
+    for x in paths:
+        os.remove("{}".format(x))
+        os.remove("{}.db".format(x))
 
 
 def test_cv_minddataset_pk_sample_no_column(add_and_remove_cv_file):
@@ -930,7 +928,7 @@ def get_data(dir_name, sampler=False):
         ann_file = os.path.join(dir_name, "annotation_sampler.txt")
     else:
         ann_file = os.path.join(dir_name, "annotation.txt")
-    with open(ann_file, "r") as file_reader:
+    with open(ann_file, "r", encoding='utf-8') as file_reader:
         lines = file_reader.readlines()
 
     data_list = []
@@ -1408,8 +1406,8 @@ def dataset_call_c_transforms_func(sampler, shard_id=0, usesample=False, is_nump
     dataset = dataset.map(input_columns=["image"], operations=transforms.Mask(transforms.Relational.EQ, 255))
     dataset = dataset.map(input_columns=["image"], operations=transforms.Slice(slice(0, 3)))
 
-    dataset = ds.MindDataset(MINDRECORD_IMAGENET, sampler=sampler, columns_list=["data", "label"], num_parallel_workers=3,
-                             shuffle=None)
+    dataset = ds.MindDataset(MINDRECORD_IMAGENET, sampler=sampler, columns_list=["data", "label"],
+                             num_parallel_workers=3, shuffle=None)
     if not is_numpy_bytes:
         image_data = np.fromfile(image_jpg, dtype=np.uint8)
     else:
@@ -1670,8 +1668,8 @@ class DatasetCTransformsFunc():
         batchsize = 8
         l1 = []
 
-        dataset = ds.MindDataset(MINDRECORD_IMAGENET, sampler=sampler, columns_list=["data", "label"], num_parallel_workers=3,
-                                 shuffle=None)
+        dataset = ds.MindDataset(MINDRECORD_IMAGENET, sampler=sampler, columns_list=["data", "label"],
+                                 num_parallel_workers=3, shuffle=None)
 
         dataset = dataset.filter(predicate=filter_func_ge, input_columns=["data", "label"], num_parallel_workers=4)
 
@@ -1749,7 +1747,8 @@ def dataset_call_py_transforms_func(sampler, sampler_num):
     mean_vector = np.ones([432])
     l1 = []
 
-    dataset = ds.MindDataset(MINDRECORD_IMAGENET, columns_list=["data", "label"], sampler=sampler, num_parallel_workers=3)
+    dataset = ds.MindDataset(MINDRECORD_IMAGENET, columns_list=["data", "label"], sampler=sampler,
+                             num_parallel_workers=3)
     dataset_num = 0
     for _ in dataset.create_dict_iterator(output_numpy=True):
         dataset_num += 1
@@ -1798,7 +1797,8 @@ def dataset_call_py_transforms_func(sampler, sampler_num):
         l1.append(data['data'])
     l1.clear()
 
-    dataset_1 = ds.MindDataset(MINDRECORD_IMAGENET, columns_list=["data", "label"], sampler=sampler, num_parallel_workers=3)
+    dataset_1 = ds.MindDataset(MINDRECORD_IMAGENET, columns_list=["data", "label"], sampler=sampler,
+                               num_parallel_workers=3)
     transform_list = [
         vision.Resize((target_height, target_width)),
         vision.CenterCrop(1),

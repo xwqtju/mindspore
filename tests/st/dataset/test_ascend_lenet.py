@@ -12,20 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""test dataset and train lenet"""
+
 import os
 
 import mindspore as ms
 import mindspore.dataset as ds
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore.common.initializer import Normal
+from mindspore.train import TimeMonitor, LossMonitor
 from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
-from mindspore.train import TimeMonitor, LossMonitor
 
 
 class LeNet5(nn.Cell):
     def __init__(self, num_class=10, num_channel=1):
-        super(LeNet5, self).__init__()
+        super().__init__()
         self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode='valid')
         self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
         self.relu = nn.ReLU()

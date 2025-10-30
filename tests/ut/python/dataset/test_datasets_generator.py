@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""test generatordataset"""
+
 import copy
 import os
 import random
@@ -22,23 +24,23 @@ import time
 import psutil
 import pytest
 import numpy as np
+from PIL import Image
 
 import mindspore
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.engine.iterators as it
 from mindspore.dataset import PKSampler
-import mindspore.ops as ops
+from mindspore import ops
 from mindspore import log as logger
 from mindspore import Tensor
-from util import config_get_set_seed, save_and_check_dict
-from PIL import Image
-import mindspore.dataset.vision as vision
-import mindspore.common.dtype as mstype
-import mindspore.dataset.transforms as transforms
-from mindspore.dataset.vision import Border as Border
-from mindspore.dataset.vision import Inter as Inter
+from mindspore.dataset import vision
+from mindspore.dataset import transforms
+from mindspore.dataset.vision import Border
+from mindspore.dataset.vision import Inter
 from mindspore.dataset.callback import DSCallback
+
+from util import config_get_set_seed, save_and_check_dict
 
 
 DATA_DIR="../data/dataset/testImageNetData/train/class1"
@@ -880,8 +882,8 @@ def test_generator_6():
     de_types = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32,
                 mstype.uint64, mstype.float32, mstype.float64]
 
-    for i, _ in enumerate(np_types):
-        type_tester_with_type_check(np_types[i], de_types[i])
+    for i, np_type in enumerate(np_types):
+        type_tester_with_type_check(np_type, de_types[i])
 
 
 def generator_with_type_2c(t):
@@ -917,8 +919,8 @@ def test_generator_7():
     de_types = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32,
                 mstype.uint64, mstype.float32, mstype.float64]
 
-    for i, _ in enumerate(np_types):
-        type_tester_with_type_check_2c(np_types[i], [None, de_types[i]])
+    for i, np_type in enumerate(np_types):
+        type_tester_with_type_check_2c(np_type, [None, de_types[i]])
 
 
 def test_generator_8():
@@ -1144,7 +1146,7 @@ def test_generator_15():
     prefetch_original = ds.config.get_prefetch_size()
     ds.config.set_prefetch_size(1)
 
-    sampler = [x for x in range(256)]
+    sampler = list(range(256))
     source = [(np.array([x]),) for x in range(256)]
     ds1 = ds.GeneratorDataset(source, ["data"], sampler=sampler,
                               num_parallel_workers=4, max_rowsize=1).repeat(1)
@@ -1188,7 +1190,7 @@ def test_generator_17():
     """
     logger.info("Test multi column generator")
 
-    sampler = [x for x in range(256)]
+    sampler = list(range(256))
     source = [(np.array([x]), np.array([x + 1])) for x in range(256)]
     # apply dataset operations
     data1 = ds.GeneratorDataset(source, ["col0", "col1"], sampler=sampler)
@@ -1428,7 +1430,7 @@ def test_generator_num_samples():
     source = [(np.array([x]),) for x in range(64)]
     num_samples = 32
     ds1 = ds.GeneratorDataset(source, ["data"], sampler=ds.SequentialSampler(num_samples=num_samples))
-    ds2 = ds.GeneratorDataset(source, ["data"], sampler=[i for i in range(32)], num_samples=num_samples)
+    ds2 = ds.GeneratorDataset(source, ["data"], sampler=list(range(32)), num_samples=num_samples)
     ds3 = ds.GeneratorDataset(generator_1d, ["data"], num_samples=num_samples)
 
     count = 0
@@ -1455,7 +1457,7 @@ def test_generator_num_samples_underflow():
     """
     source = [(np.array([x]),) for x in range(64)]
     num_samples = 256
-    ds2 = ds.GeneratorDataset(source, ["data"], sampler=[i for i in range(64)], num_samples=num_samples)
+    ds2 = ds.GeneratorDataset(source, ["data"], sampler=list(range(64)), num_samples=num_samples)
     ds3 = ds.GeneratorDataset(generator_1d, ["data"], num_samples=num_samples)
 
     count = 0
@@ -1506,8 +1508,8 @@ def test_generator_schema():
     de_types = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32,
                 mstype.uint64, mstype.float32, mstype.float64]
 
-    for i, _ in enumerate(np_types):
-        type_tester_with_type_check_2c_schema(np_types[i], [de_types[i], de_types[i]])
+    for i, np_type in enumerate(np_types):
+        type_tester_with_type_check_2c_schema(np_type, [de_types[i], de_types[i]])
 
 
 def test_generator_dataset_size_0():
@@ -1748,12 +1750,11 @@ def test_generator_single_input_0():
     """
 
     def generator_int():
-        for i in range(64):
-            yield i
+        yield from range(64)
 
     class RandomAccessDatasetInner:
         def __init__(self):
-            self.__data = [i for i in range(64)]
+            self.__data = list(range(64))
 
         def __getitem__(self, item):
             return self.__data[item]
@@ -1763,7 +1764,7 @@ def test_generator_single_input_0():
 
     class SequentialAccessDataset:
         def __init__(self):
-            self.__data = [i for i in range(64)]
+            self.__data = list(range(64))
             self.__index = 0
 
         def __next__(self):
@@ -1807,7 +1808,7 @@ def test_generator_single_input_1():
 
     class RandomAccessDatasetInner:
         def __init__(self):
-            self.__data = [i for i in range(64)]
+            self.__data = list(range(64))
 
         def __getitem__(self, item):
             return self.__data[item] * 0.1
@@ -1817,7 +1818,7 @@ def test_generator_single_input_1():
 
     class SequentialAccessDataset:
         def __init__(self):
-            self.__data = [i for i in range(64)]
+            self.__data = list(range(64))
             self.__index = 0
 
         def __next__(self):
@@ -1861,7 +1862,7 @@ def test_generator_single_input_2():
 
     class RandomAccessDatasetInner:
         def __init__(self):
-            self.__data = [i for i in range(64)]
+            self.__data = list(range(64))
 
         def __getitem__(self, item):
             return chr(ord('a') + self.__data[item])
@@ -1871,7 +1872,7 @@ def test_generator_single_input_2():
 
     class SequentialAccessDataset:
         def __init__(self):
-            self.__data = [i for i in range(64)]
+            self.__data = list(range(64))
             self.__index = 0
 
         def __next__(self):
@@ -2129,7 +2130,7 @@ def test_generator_one_dimensional_numpy_input():
 
     class SequentialAccessDataset:
         def __init__(self):
-            self.__data = np.array([i for i in range(64)], dtype=np.int32)
+            self.__data = np.array(list(range(64)), dtype=np.int32)
             self.__index = 0
 
         def __next__(self):
@@ -3293,10 +3294,9 @@ def test_generator_with_generator_object_iterated_multi_times():
 
     # Generator
     def my_generator(start, end):
-        for i in range(start, end):
-            yield i
+        yield from range(start, end)
 
-    expected = [x for x in my_generator(3, 6)]
+    expected = list(my_generator(3, 6))
 
     dataset = ds.GeneratorDataset(source=my_generator(3, 6), column_names=["data"])
 
@@ -3341,7 +3341,7 @@ def test_release_generator_dataset_iter(num_epochs):
 
     init_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
 
-    class Iterable:
+    class MyIterable:
         def __init__(self):
             self.a = [np.ones((2048 * 2048 * 3), dtype=np.int64),  # 96M
                       np.ones((2048 * 2048 * 3 * 2), dtype=np.int64),  # 192M
@@ -3362,7 +3362,7 @@ def test_release_generator_dataset_iter(num_epochs):
             return self.len
 
     # initialize user defined dataset
-    data = Iterable()
+    data = MyIterable()
     data_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
     assert (data_memory - init_memory) > 1990
 
@@ -4010,7 +4010,7 @@ def test_func_generator_with_udf_sampler_01():
         '''test'''
 
         def __init__(self):
-            super(MySampler, self).__init__()
+            super().__init__()
             # at this stage, self.dataset_size and self.num_samples are not yet known
             self.cnt = 0
             self.num_samples = 100
@@ -4034,7 +4034,7 @@ def test_func_generator_with_udf_sampler_02():
         '''test'''
 
         def __init__(self):
-            super(MySampler, self).__init__()
+            super().__init__()
             # at this stage, self.dataset_size and self.num_samples are not yet known
             self.cnt = 0
             self.num_samples = 20

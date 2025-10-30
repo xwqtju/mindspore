@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""test dataset set_init_step"""
 import numpy as np
 import pytest
 
 import mindspore.dataset as ds
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Callback, context, ops
 from mindspore.train import Model
 from tests.mark_utils import arg_mark
@@ -29,7 +29,7 @@ class SaveLossCallback(Callback):
     """
 
     def __init__(self):
-        super(SaveLossCallback, self).__init__()
+        super().__init__()
         self.loss = []
 
     def on_train_step_end(self, run_context):
