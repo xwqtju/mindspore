@@ -16,7 +16,7 @@
 from abc import ABC, abstractmethod
 from enum import Enum, auto
 from ._utils import _MicroBatch
-from mindspore.parallel.mpmd import PipelineStage
+from mindspore.parallel.mpmd.pipeline_parallel import PipelineStage
 
 
 class MetaStepType(Enum):
@@ -109,21 +109,23 @@ class PipelineScheduleRuntime(ABC):
     def __init__(self,
                  stages,
                  micro_batch_num,
-                 args_batch_dim,
-                 kwargs_batch_dim,
-                 output_concat_dim):
+                 args_batch_dim=None,
+                 kwargs_batch_dim=None,
+                 output_concat_dim=None):
         self.stages = self._check_stages(stages)
         self.micro_batch_num = micro_batch_num
-        self.args_batch_dim = args_batch_dim
-        self.kwargs_batch_dim = kwargs_batch_dim
-        self.output_concat_dim = output_concat_dim
+        self._args_batch_dim = args_batch_dim
+        self._kwargs_batch_dim = kwargs_batch_dim
+        self._output_concat_dim = output_concat_dim
         self.split_micro_batch = _MicroBatch(self.micro_batch_num, self._args_batch_dim, self._kwargs_batch_dim)
         self._virtual_chunk_num = len(self.stages)
         self._stage_dict = self.convert_stages_dict()
+        self.construct_exec_order()
+        self.real_stage_num = stages[0].stage_num // self._virtual_chunk_num
 
     def convert_stages_dict(self):
         stage_dict = {}
-        for stage in stages:
+        for stage in self.stages:
             stage_dict[stage.stage_index] = stage
         return stage_dict
 
@@ -153,9 +155,12 @@ class PipelineScheduleRuntime(ABC):
         for stage in self.stages:
             stage.init(self._virtual_chunk_num)
 
-    @abstractmethod
     def run(self, *args, **kwargs):
-        raise NotImplementedError
+        split_args, split_kwargs = self.split_microbatches(args, kwargs)
+        losses = {}
+        grads = {}
+        self.run_microbatches(split_args, split_kwargs, losses, grads)
+        return losses, grads
 
     def sync_shared_parameters_grad(self):
         for stage in stages:
@@ -201,7 +206,7 @@ class PipelineScheduleRuntime(ABC):
         self.sync_shared_parameters_grad()
 
 
-class PipelineScheduleSingle(PipelineScheduleBase):
+class PipelineScheduleSingle(PipelineScheduleRuntime):
     """
     Base class for pipeline schedule with single-stage.
     Implements the `run` and `run_microbatches` method.
@@ -265,13 +270,13 @@ class PipelineScheduleSingle(PipelineScheduleBase):
         return out
 
 
-class ScheduleGPipe(PipelineScheduleSingle):
+class ScheduleGPipe(PipelineScheduleRuntime):
     """
     The Gpipe schedule.
     It first executes all forward micro batches and then execute all backward micro batches.
     """
     def construct_exec_order(self):
-        for stage_index in range(self.stage.stage_num):
+        for stage_index in range(self.real_stage_num):
             order_list = []
             for mb_index in range(self.micro_batch_num):
                 if stage_index != 0:
@@ -288,18 +293,30 @@ class ScheduleGPipe(PipelineScheduleSingle):
             self.exec_order[stage_index] = order_list
 
 
-class Schedule1F1B(PipelineScheduleSingle):
+class Schedule1F1B(PipelineScheduleRuntime):
     """
     The 1F1B schedule.
     It will perform one forward and one backward on the micro batches in steady state.
     """
+    def __init__(self,
+                 stages,
+                 micro_batch_num,
+                 args_batch_dim=None,
+                 kwargs_batch_dim=None, 
+                 output_concat_dim=None):
+        super().__init__(stages,
+                         micro_batch_num,
+                         args_batch_dim=args_batch_dim, 
+                         kwargs_batch_dim=kwargs_batch_dim, 
+                         output_concat_dim=output_concat_dim)
+
     def construct_exec_order(self):
-        for stage_index in range(self.stage.stage_num):
+        for stage_index in range(self.real_stage_num):
             order_list = []
             fwd_index = 0
             bwd_index = 0
             # warmup phase
-            warmup_micro_batches = min(self.stage.stage_num - stage_index, self.micro_batch_num)
+            warmup_micro_batches = min(self.real_stage_num - stage_index, self.micro_batch_num)
             for _ in range(warmup_micro_batches):
                 if stage_index != 0:
                     order_list.append(MetaStep(fwd_index, MetaStepType.FWD_RECV, stage_index))
@@ -314,7 +331,7 @@ class Schedule1F1B(PipelineScheduleSingle):
                 fwd_index += 1
 
             # if warmup phase cannot filled up, then we need to execute fwd send in advance
-            if self.stage.stage_num - stage_index > self.micro_batch_num:
+            if self.real_stage_num - stage_index > self.micro_batch_num:
                 order_list.append(MetaStep(fwd_index - 1, MetaStepType.FWD_SEND, stage_index))
                 fwd_index += 1
 
