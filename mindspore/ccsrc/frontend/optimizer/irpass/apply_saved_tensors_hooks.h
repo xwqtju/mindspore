@@ -130,9 +130,8 @@ class WithSavedTensorsHooks {
   bool has_saved_tensors_hooks_{false};
 };
 
-
 /**
- * @brief Gets the fprop MakeTuple node from a K graph's return.
+ * @brief Gets the fprop MakeTuple cnode from a K graph's return.
  *
  * The K graph's return must be Return(MakeTuple(output, bprop_env)), where bprop_env is a ValueNode<FuncGraph> that
  * contains bprop function.
@@ -147,81 +146,45 @@ CNodePtr GetFpropCNode(const FuncGraphPtr &k) {
   if (return_input == nullptr || !return_input->isa<CNode>()) {
     return nullptr;
   }
-  auto fprop = return_input->cast<CNodePtr>();
+  auto fprop_cnode = return_input->cast<CNodePtr>();
   if (!IsPrimitiveCNode(return_input, prim::kPrimMakeTuple)) {
     return nullptr;
   }
-  auto bprop_env_node = fprop->input(kFProp_BPropEnvInputIndex);
+  auto bprop_env_node = fprop_cnode->input(kFProp_BPropEnvInputIndex);
   if (!IsValueNode<FuncGraph>(bprop_env_node)) {
     return nullptr;
   }
-  return fprop;
+  return fprop_cnode;
 }
 
-CNodePtr GetBpropCNode(const FuncGraphPtr &k, const FuncGraphPtr &bprop_env_fg) {
-  CNodePtr bprop_cnode = nullptr;
+std::map<AnfNodePtr, std::set<std::pair<CNodePtr, size_t>>> UsersOfNeedSavedTensors(const FuncGraphPtr &bprop_env_fg,
+                                                                                    const FuncGraphPtr &k) {
+  MS_EXCEPTION_IF_NULL(bprop_env_fg);
+  MS_EXCEPTION_IF_NULL(k);
 
-  (void)TopoSort(bprop_env_fg->get_return(), SuccIncoming, [&bprop_cnode, &k](const AnfNodePtr &n) {
+  std::map<AnfNodePtr, std::set<std::pair<CNodePtr, size_t>>> users_of_need_saved_tensors;
+
+  (void)TopoSort(bprop_env_fg->get_return(), SuccDeeperSimple, [&users_of_need_saved_tensors, &k](const AnfNodePtr &n) {
+    if (n->func_graph() == k) {
+      return mindspore::IncludeType::EXCLUDE;
+    }
+
     auto cnode = n->cast<CNodePtr>();
     if (cnode == nullptr) {
       return mindspore::IncludeType::FOLLOW;
     }
 
-    constexpr size_t kMinCNodeInputs = 2;
-    if (cnode->size() < kMinCNodeInputs) {
-      return mindspore::IncludeType::FOLLOW;
-    }
-
-    if (cnode->input(1)->func_graph() == k) {
-      bprop_cnode = cnode;
-      return mindspore::IncludeType::EXCLUDE;
-    }
-    return mindspore::IncludeType::FOLLOW;
-  });
-
-  MS_EXCEPTION_IF_CHECK_FAIL(bprop_cnode != nullptr, "No bprop cnode have been found in " + bprop_env_fg->ToString());
-  MS_LOG(DEBUG) << "bprop_cnode found : " << bprop_cnode->DebugString();
-  return bprop_cnode;
-}
-
-/**
- * Returns the indices of parameters in `bprop` that correspond to forward tensors
- * which must be saved for backward computation.
- *
- * The last parameter (conventionally the upstream gradient `dout`) is excluded,
- * as it is not a saved forward tensor but the incoming gradient.
- *
- * A parameter is included if it is actually used in the bprop graph (reachable from output).
- */
-std::set<size_t> SavedTensorsIndices(const FuncGraphPtr &bprop) {
-  MS_EXCEPTION_IF_NULL(bprop);
-
-  std::unordered_map<AnfNodePtr, size_t> param_order;
-  for (size_t i = 0; i < bprop->parameters().size(); ++i) {
-    param_order[bprop->parameters()[i]] = i;
-  }
-
-  std::set<size_t> used_idxs;
-  (void)TopoSort(bprop->get_return(), SuccDeeperSimple, [&used_idxs, &param_order, &bprop](const AnfNodePtr &n) {
-    bool is_active =
-      (!mindspore::IsMonad(n) && n->isa<Parameter>() && (n->cast<ParameterPtr>()->func_graph() == bprop));
-    if (is_active) {
-      size_t param_idx = param_order.at(n);
-      if (param_idx < bprop->parameters().size() - 1) {  // dout is excluded
-        used_idxs.insert(param_idx);
+    for (auto i = kCNodeFirstDataInput; i < cnode->size(); ++i) {
+      auto &input = cnode->input(i);
+      if (input->func_graph() == k && !mindspore::IsMonad(input)) {
+        users_of_need_saved_tensors[input].emplace(cnode, i);
       }
     }
+
     return mindspore::IncludeType::FOLLOW;
   });
 
-  MS_LOG(DEBUG) << "Saved tensors indices of bprop " << bprop->ToString() << " are: ["
-                << (used_idxs.empty()
-                      ? ""
-                      : std::accumulate(std::next(used_idxs.begin()), used_idxs.end(),
-                                        std::to_string(*used_idxs.begin()),
-                                        [](std::string a, size_t b) { return std::move(a) + "," + std::to_string(b); }))
-                << "]";
-  return used_idxs;
+  return users_of_need_saved_tensors;
 }
 
 /**
@@ -254,20 +217,16 @@ bool ApplySavedTensorsHooksOnK(const FuncGraphPtr &k, const FuncGraphManagerPtr 
     return false;
   }
 
-  auto fprop = GetFpropCNode(k);
-  if (fprop == nullptr) {
-    MS_LOG(DEBUG) << "The fprop of k: " << k->ToString() << " is invalid.";  // eg: UpdateState
+  auto fprop_cnode = GetFpropCNode(k);
+  if (fprop_cnode == nullptr) {
+    MS_LOG(DEBUG) << "No expected fprop cnode found for node, skipping: " << k->ToString();  // eg: UpdateState
     return false;
   }
 
-  auto out = fprop->input(kFProp_OutputIndex);
-  auto bprop_env = fprop->input(kFProp_BPropEnvInputIndex);
+  auto out = fprop_cnode->input(kFProp_OutputIndex);
+  auto bprop_env = fprop_cnode->input(kFProp_BPropEnvInputIndex);
   auto bprop_env_fg = GetValueNode<FuncGraphPtr>(bprop_env);
   MS_EXCEPTION_IF_NULL(bprop_env_fg);
-  auto bprop_cnode = GetBpropCNode(k, bprop_env_fg);
-  MS_EXCEPTION_IF_NULL(bprop_cnode);
-  auto bprop = GetValueNode<FuncGraphPtr>(bprop_cnode->input(kCNodeInputOpOffset));
-  MS_EXCEPTION_IF_NULL(bprop);
 
   const auto &saved_tensors_hooks_stk = SavedTensorsHooksStack::GetInstance();
   FuncGraphPtr pack_fn = saved_tensors_hooks_stk.pack_fn();
@@ -284,29 +243,25 @@ bool ApplySavedTensorsHooksOnK(const FuncGraphPtr &k, const FuncGraphManagerPtr 
     return (pack_fn == nullptr ? tensor : k->NewCNodeInOrder({NewValueNode(pack_fn), tensor}));
   };
 
-  auto unpack_tensor = [&bprop_env_fg, &unpack_fn, &bprop_cnode](const AnfNodePtr &packed_tensor) {
+  auto unpack_tensor = [&bprop_env_fg, &unpack_fn](const AnfNodePtr &packed_tensor) {
     return (unpack_fn == nullptr ? packed_tensor
-                                 : bprop_env_fg->NewCNodeBefore(bprop_cnode, {NewValueNode(unpack_fn), packed_tensor}));
+                                 : bprop_env_fg->NewCNodeInFront({NewValueNode(unpack_fn), packed_tensor}));
   };
 
-  auto used_idxs = SavedTensorsIndices(bprop);
-  if (used_idxs.empty()) {  // Some bprop may not use any saved tensors, eg: bprop of `add`.
+  auto useers_of_need_saved_tensors = UsersOfNeedSavedTensors(bprop_env_fg, k);
+  if (useers_of_need_saved_tensors.empty()) {  // Some bprop may not use any saved tensors, eg: bprop of `add`.
     return false;
   }
 
-  std::vector<std::pair<size_t, AnfNodePtr>> saved_tensors;
-  saved_tensors.reserve(used_idxs.size());
-  std::transform(used_idxs.begin(), used_idxs.end(), std::back_inserter(saved_tensors), [&bprop_cnode](size_t idx) {
-    auto idx_in_cnode = idx + kCNodeFirstDataInput;
-    return std::make_pair(idx_in_cnode, bprop_cnode->input(idx_in_cnode));
-  });
-
-  for (const auto &[idx, saved_tensor] : saved_tensors) {
+  for (const auto &[saved_tensor, user_idxs] : useers_of_need_saved_tensors) {
+    MS_LOG(DEBUG) << "Packing saved tensor: " << saved_tensor->ToString();
     auto packed_tensor = pack_tensor(saved_tensor);
     auto unpacked_tensor = unpack_tensor(packed_tensor);
-    manager->SetEdge(bprop_cnode, idx, unpacked_tensor);
+    for (auto &[cnode, idx] : user_idxs) {
+      MS_LOG(DEBUG) << "  Replacing input " << idx << " of user " << cnode->ToString() << " with unpacked tensor";
+      manager->SetEdge(cnode, idx, unpacked_tensor);
+    }
   }
-
 
   return true;
 }
@@ -338,6 +293,47 @@ bool ApplySavedTensorsHooksImpl(const AnfNodePtr &node, const FuncGraphManagerPt
   return changed;
 }
 
+// This function scans all function graphs managed by the given FuncGraphManager and removes
+// any pack/unpack hook functions that were automatically injected by Python decorators.
+// Such hooks are marked with special attributes (e.g., _saved_tensors_pack_fn_hook_from_deco),
+// which are set during decoration in `SetSavedTensorsHooks`. Here, we reset the hook attributes
+// to `None` and delete the marker attributes to avoid unintended persistence or interference
+// in subsequent compilation or execution phases.
+void ClearSavedTensorsHooksFromDeco(const FuncGraphManagerPtr &manager) {
+  MS_EXCEPTION_IF_NULL(manager);
+  auto all_nodes = manager->all_nodes();
+  for (const auto &node : all_nodes) {
+    auto fg = GetValueNode<FuncGraphPtr>(node);
+    if (fg == nullptr) {
+      continue;
+    }
+
+    auto python_obj = fg->python_obj();
+    if (python_obj == nullptr) {
+      continue;
+    }
+
+    auto py_obj_wrapper = python_obj->cast<parse::PyObjectWrapperPtr>();
+    if (py_obj_wrapper == nullptr) {
+      continue;
+    }
+    auto obj = py_obj_wrapper->obj();
+
+    auto pack_from_deco =
+      std::string(FUNC_GRAPH_FLAG_PACK_FN) + std::string(parse::CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO);
+    if (py::hasattr(obj, pack_from_deco.c_str())) {
+      py::setattr(obj, FUNC_GRAPH_FLAG_PACK_FN, py::none());
+      py::delattr(obj, pack_from_deco.c_str());
+    }
+    auto unpack_from_deco =
+      std::string(FUNC_GRAPH_FLAG_UNPACK_FN) + std::string(parse::CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO);
+    if (py::hasattr(obj, unpack_from_deco.c_str())) {
+      py::setattr(obj, FUNC_GRAPH_FLAG_UNPACK_FN, py::none());
+      py::delattr(obj, unpack_from_deco.c_str());
+    }
+  }
+}
+
 /**
  * @brief Apply saved tensors hooks to the whole graph.
  *
@@ -347,8 +343,13 @@ bool ApplySavedTensorsHooks(const FuncGraphPtr &root, const opt::OptimizerPtr &o
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(opt);
 
+  auto manager = opt->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+
   std::unordered_set<AnfNodePtr> visited;
-  return ApplySavedTensorsHooksImpl(NewValueNode(root), opt->manager(), visited);
+  auto changed = ApplySavedTensorsHooksImpl(NewValueNode(root), manager, visited);
+  ClearSavedTensorsHooksFromDeco(manager);
+  return changed;
 }
 }  // namespace irpass
 }  // namespace opt

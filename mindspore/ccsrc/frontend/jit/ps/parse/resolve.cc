@@ -881,7 +881,7 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
     ApplyCellHooks(resolved_node, obj, manager);
   }
 
-  MarkDeferInlineForSavedTensorsHooks(resolve_node, obj);
+  MarkDeferInlineForSavedTensorsHooks(resolved_node, obj);
 
   return resolved_node;
 }

@@ -2558,13 +2558,12 @@ def register_saved_tensors_hooks(pack_fn, unpack_fn):
 
 
 def disable_saved_tensors_hooks(func):
-    def decorator(func):
-        if hasattr(func, "_saved_tensors_pack_hook"):
-            delattr(func, "_saved_tensors_pack_hook")
-        if hasattr(func, "_saved_tensors_unpack_hook"):
-            delattr(func, "_saved_tensors_unpack_hook")
-        return func
-    return decorator
+    wrapped_func = inspect.unwrap(func)
+    if hasattr(wrapped_func, "_saved_tensors_pack_hook"):
+        delattr(wrapped_func, "_saved_tensors_pack_hook")
+    if hasattr(wrapped_func, "_saved_tensors_unpack_hook"):
+        delattr(wrapped_func, "_saved_tensors_unpack_hook")
+    return func
 
 
 _cell_graph_executor = _CellGraphExecutor()

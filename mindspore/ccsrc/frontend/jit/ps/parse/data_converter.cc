@@ -579,6 +579,11 @@ void SetSavedTensorsHooks(const py::object &obj, const py::object &construct_obj
       return;
     }
     py::setattr(obj, name, fn);
+    // Mark that this pack/unpack function was injected by a decorator,
+    // so it can be identified and cleaned up later if needed.
+    // See `ClearSavedTensorsHooksFromDeco`.
+    auto fn_from_deco = std::string(name) + std::string(CELL_SAVED_TENSORS_HOOKS_FN_FROM_DECO);
+    py::setattr(obj, fn_from_deco.c_str(), py::bool_(true));
   };
 
   set_saved_tensors_hooks_on_cell(FUNC_GRAPH_FLAG_PACK_FN);
