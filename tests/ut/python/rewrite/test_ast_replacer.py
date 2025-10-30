@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test mindspore.rewrite.ast_helpers.AstReplacer"""
 import ast
 import re
 import inspect
@@ -32,7 +33,7 @@ class SimpleNet2(nn.Cell):
 
 class SimpleNet(nn.Cell):
     def __init__(self):
-        super(SimpleNet, self).__init__()
+        super().__init__()
         SimpleNet._get_int()
         self.aaa = SimpleNet._get_int()
         self.bbb = SimpleNet._get_int() + 1
