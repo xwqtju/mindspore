@@ -528,14 +528,6 @@ bool GPUResManager::Copy(const DeviceAddressPtr &dst_device_sync, const DeviceAd
     copy_size = dst_device_address->GetSize();
   }
 
-  if (copy_type == cudaMemcpyKind::cudaMemcpyDeviceToDevice &&
-      (dst_device_address->format() != src_device_address->format() ||
-       dst_device_address->type_id() != src_device_address->type_id())) {
-    MS_LOG(ERROR) << "Format or type is different,  src device address:" << src_device_address->ToString()
-                  << " dst:" << dst_device_address->ToString();
-    return false;
-  }
-
   auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
     MS_LOG(EXCEPTION) << "Failed to get stream id:" << stream_id
