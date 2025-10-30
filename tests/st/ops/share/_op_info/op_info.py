@@ -20,13 +20,14 @@ This module provides:
 - sample_inputs_binary_op_func: canonical sample input generator for binary ops.
 """
 import functools
+import mindspore as ms
 from typing import Callable, Optional
 from dataclasses import dataclass, field
 from tests.st.ops.share._op_info.op_common import (
     MEDIUM_DIM_SIZE, SMALL_DIM_SIZE, EXTRA_SMALL_DIM_SIZE,
     get_default_loss
 )
-from tests.st.ops.share._internal.utils import OpSampleInput, make_tensor
+from tests.st.ops.share._internal.utils import OpSampleInput, OpErrorInput, make_tensor
 
 @dataclass
 class OpInfo:
@@ -77,8 +78,10 @@ class OpInfo:
     dtypes_gpu: tuple = field(default_factory=tuple)
     dtypes_intersection: tuple = field(default_factory=tuple)
 
-    # function to generate sample inputs for the op.
+    # function to generate sample inputs (basic shape/broadcasting cases) for the op.
     op_sample_inputs_func: Optional[Callable] = None
+    # function to generate reference inputs (discontinuous/special values/large or small values cases) for the op.
+    op_reference_inputs_func: Optional[Callable] = None
     # function to generate error inputs for the op.
     op_error_inputs_func: Optional[Callable] = None
     # function to generate dynamic inputs for the op.
@@ -142,6 +145,48 @@ def sample_inputs_binary_op_func(op_info: OpInfo, dtype, device=None, **kwargs):
         )
 
 
+def error_inputs_binary_op_common_func(op_error_inputs_func = None):
+    def _error_inputs_binary_op_func(op_info: OpInfo, dtype=None, device=None, **kwargs):
+        if op_error_inputs_func is not None:
+            yield from op_error_inputs_func(op_info, dtype, device)
+        
+        S = SMALL_DIM_SIZE
+        if not op_info.supports_left_python_scalar:
+            yield OpErrorInput(
+                op_sample_input=OpSampleInput(
+                    op_input=make_tensor(shape=(S,), dtype=ms.int64, device=device),
+                    op_args=(2,),
+                    op_kwargs={},
+                    op_name=op_info.name,
+                ),
+                op_error_type=(TypeError, ValueError, RuntimeError),
+                op_error_info=f'left_python_scalar is not supported for {op_info.name}',
+            )
+        if not op_info.supports_right_python_scalar:
+            yield OpErrorInput(
+                op_sample_input=OpSampleInput(
+                    op_input=2,
+                    op_args=(make_tensor(shape=(S,), dtype=ms.int64, device=device),),
+                    op_kwargs={},
+                    op_name=op_info.name,
+                ),
+                op_error_type=(TypeError, ValueError, RuntimeError),
+                op_error_info=f'right_python_scalar is not supported for {op_info.name}',
+            )
+        if not op_info.supports_both_python_scalar:
+            yield OpErrorInput(
+                op_sample_input=OpSampleInput(
+                    op_input=1,
+                    op_args=(2,),
+                    op_kwargs={},
+                    op_name=op_info.name,
+                ),
+                op_error_type=(TypeError, ValueError, RuntimeError),
+                op_error_info=f'both_python_scalar is not supported for {op_info.name}',
+            )
+
+    return _error_inputs_binary_op_func
+
 class BinaryOpInfo(OpInfo):
 
     def __init__(
@@ -149,6 +194,11 @@ class BinaryOpInfo(OpInfo):
             name: str,
             *,
             op_sample_inputs_func: Optional[Callable] = sample_inputs_binary_op_func,
+            op_error_inputs_func: Optional[Callable] = None,
+            support_tensor_type_promotion: Optional[bool] = True,
+            supports_left_python_scalar: Optional[bool] = True,
+            supports_right_python_scalar: Optional[bool] = True,
+            supports_both_python_scalar: Optional[bool] = True,
             **kwargs,
     ):
         super().__init__(
@@ -156,3 +206,8 @@ class BinaryOpInfo(OpInfo):
             op_sample_inputs_func=op_sample_inputs_func,
             **kwargs,
         )
+        self.support_tensor_type_promotion = support_tensor_type_promotion
+        self.supports_left_python_scalar = supports_left_python_scalar
+        self.supports_right_python_scalar = supports_right_python_scalar
+        self.supports_both_python_scalar = supports_both_python_scalar
+        self.op_error_inputs_func = error_inputs_binary_op_common_func(op_error_inputs_func)
