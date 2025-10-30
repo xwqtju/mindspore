@@ -190,7 +190,7 @@ class PipelineStage(ABC):
         """init group of shared parameter."""
         group_ranks = []
         for stage in shared_stage:
-            global_rank = _global_rank(stage)
+            global_rank = self._global_rank(stage)
             group_ranks.append(global_rank)
         group = "group_" + str(group_ranks)
         create_group(group, group_ranks)
@@ -364,7 +364,7 @@ class PipelineStage(ABC):
         """Execute the forward recv operation."""
         recv_infos = []
         for idx in range(self._recv_num):
-            global_rank = _global_rank(self._src_stage[idx])
+            global_rank = self._global_rank(self._src_stage[idx])
             recv_info = self._construct_forward_recv_info(micro_index, idx, global_rank)
             if micro_index not in self.args_recv_info:
                 recv_infos.append(recv_info)
@@ -396,7 +396,7 @@ class PipelineStage(ABC):
                 dst_stage = self._dst_stage[idx]
             else:
                 dst_stage = self._dst_stage[0]
-            global_rank = _global_rank(dst_stage)
+            global_rank = self._global_rank(dst_stage)
             self._communicate_shape(global_rank, idx, tensor_send=cur_out)
             self._communicate_layout(global_rank, idx, tensor_send=cur_out)
             if self._has_backward:
