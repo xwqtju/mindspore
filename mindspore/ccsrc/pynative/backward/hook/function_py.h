@@ -105,12 +105,20 @@ class PYNATIVE_EXPORT FunctionBase {
 
   void set_is_tensor_input(const std::vector<bool> &is_tensor_input) { is_tensor_input_ = is_tensor_input; }
 
+  void set_not_wrap_index(std::unordered_set<int> &&not_wrap_index) {
+    not_wrap_index_ = std::move(not_wrap_index);
+  };
+
+  const std::unordered_set<int> &get_not_wrap_index() { return not_wrap_index_; }
+
  private:
   // A python tuple return to use to indicate whether inputs need grad.
   py::object needs_input_grad_;
 
   // The context carry tensors from forward function to backward function. Result of `save_for_backward` function.
   py::object saved_tensors_;
+
+  std::unordered_set<int> not_wrap_index_;
 
   // The tensors that are not differentiable decided by use. Result of `mark_non_differentiable` function.
   py::object non_differentiable_;

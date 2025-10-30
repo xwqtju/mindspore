@@ -145,15 +145,23 @@ static TensorPtrSet parse_non_differentiable(const FunctionPtr &fptr) {
   return non_diff;
 }
 
-static TensorPtrList parse_to_save(const FunctionPtr &fptr) {
+static TensorPtrList parse_to_save(const std::shared_ptr<FunctionContext> &context, const FunctionPtr &fptr) {
   TensorPtrList to_save_tensors;
   py::object to_save_obj = fptr->raw_saved_tensors();
+  std::unordered_set<int> not_wrap_index;
+  bool has_saved_tensors_hooks = DefaultSavedTensorHookUtil::GetTopHook() != nullptr;
   if (!to_save_obj) {
     return to_save_tensors;
   }
   if (!py::isinstance<py::tuple>(to_save_obj)) {
     MS_LOG(EXCEPTION) << "saved_tensors of functionbase should be a tuple, but get a " << to_save_obj.get_type();
   }
+
+  auto check_is_output = [&context](const ValuePtr &val) {
+    return std::any_of(context->flatten_outputs.begin(), context->flatten_outputs.end(),
+                       [&val](const ValuePtr &output) { return val.get() == output.get(); });
+  };
+
   py::tuple to_save_tp = py::cast<py::tuple>(to_save_obj);
   size_t num_to_save = to_save_tp.size();
   for (size_t i = 0; i < num_to_save; i++) {
@@ -161,12 +169,17 @@ static TensorPtrList parse_to_save(const FunctionPtr &fptr) {
     TensorPtr tensor = nullptr;
     if (tensor::IsTensorPy(elem)) {
       tensor = tensor::ConvertToTensor(elem);
+      if (check_is_output(tensor)) {
+        to_save_tp[i] = py::none();
+      } else if (!has_saved_tensors_hooks) {
+        not_wrap_index.insert(i);
+      }
     } else if (!py::isinstance<py::none>(elem)) {
-      MS_LOG(EXCEPTION) << "element of to_save should be a tensor, but get a " << elem.get_type();
+      continue;
     }
     to_save_tensors.emplace_back(tensor);
   }
-  fptr->set_saved_tensors(py::object());
+  fptr->set_not_wrap_index(std::move(not_wrap_index));
   return to_save_tensors;
 }
 
@@ -237,7 +250,7 @@ void ConstructContextAfterForward(const std::shared_ptr<FunctionContext> &contex
   // Convert object use decided to tensors.
   context->dirty_tensors = parse_mark_dirty(ctx);
   context->non_diff_tensors = parse_non_differentiable(ctx);
-  context->to_save_tensors = parse_to_save(ctx);
+  context->to_save_tensors = parse_to_save(context, ctx);
   MS_LOG(DEBUG) << "Parse info, dirty size: " << context->dirty_tensors.size()
                 << ", non_diff size: " << context->non_diff_tensors.size()
                 << "saved_tensors size: " << context->to_save_tensors.size();
@@ -245,24 +258,24 @@ void ConstructContextAfterForward(const std::shared_ptr<FunctionContext> &contex
 
 py::object FunctionBase::saved_tensors() const {
   // forward
-  if (saved_tensors_) {
-    return saved_tensors_;
-  }
   auto grad_node = weak_grad_node_.lock();
   if (grad_node == nullptr) {
-    return py::tuple();
+    if (saved_tensors_) {
+      return saved_tensors_;
+    }
+    return py::none();
   }
   auto saved_tensors = grad_node->GetSavedTensors();
-  py::tuple res(saved_tensors.size());
+  auto saved_tensors_tuple = saved_tensors_.cast<py::tuple>();
   for (size_t i = 0; i < saved_tensors.size(); i++) {
     const auto &saved_tensor = saved_tensors[i];
-    if (saved_tensor == nullptr) {
-      res[i] = py::none();
-      continue;
+    if (not_wrap_index_.count(i) != 0) {
+      saved_tensor->UnWrap(grad_node);
+    } else {
+      saved_tensors_tuple[i] = CValueToPybindObj(saved_tensor->UnWrap(grad_node));
     }
-    res[i] = CValueToPybindObj(saved_tensor->UnWrap(grad_node));
   }
-  return res;
+  return saved_tensors_tuple;
 }
 
 py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
