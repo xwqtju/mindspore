@@ -163,7 +163,7 @@ class PipelineScheduleRuntime(ABC):
         losses = []
         grads = []
         self.run_microbatches(split_args, split_kwargs, losses, grads)
-        return losses, grads
+        return losses, tuple(grads)
 
     def sync_shared_parameters_grad(self):
         for stage in self.stages:
