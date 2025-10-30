@@ -6,6 +6,11 @@ PYNATIVE_EXPORT PyObject* ${func_name}_Base(const PrimitivePtr &prim, PyObject* 
   ${parser_body}
   auto source_type = converter.source_type();
 
+  if (converter.has_fallback()) {
+    py::object primitive = py::module_::import("mindspore.ops.auto_generate.gen_ops_prim").attr("${op_name}_op");
+    return pynative::HandleFallback(args, primitive);
+  }
+
   return WithLayoutInfer${suffix}(
     prim,
     [](const PrimitivePtr &p, const std::vector<ops::OP_DTYPE> &st${lambda_params}) {
