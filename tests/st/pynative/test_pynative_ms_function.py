@@ -62,10 +62,10 @@ def test_pynative_ms_function_double_ms_fun(mode):
     """
     ms.set_context(mode=mode)
 
-    class Net0(Cell, MetaFactory):
+    class Net0(Cell):
         def __init__(self):
             super().__init__()
-            MetaFactory.__init__(self)
+            # MetaFactory.__init__(self)
             self.square = P.Square()
 
         @jit
@@ -79,10 +79,10 @@ def test_pynative_ms_function_double_ms_fun(mode):
             x = self.neg(x)
             return x
 
-    class Net1(Cell, MetaFactory):
+    class Net1(Cell):
         def __init__(self):
             super().__init__()
-            MetaFactory.__init__(self)
+            # MetaFactory.__init__(self)
             self.square = P.Square()
 
         def neg(self, x):
@@ -132,23 +132,23 @@ def test_pynative_ms_function_for_fun_same_scalar(mode):
     """
     ms.set_context(mode=mode)
 
-    with MetaFactory():
-        inputs = Tensor(np.random.randn(1, 1, 1, 2).astype(np.float32))
-        axis = 0
+    # with MetaFactory():
+    inputs = Tensor(np.random.randn(1, 1, 1, 2).astype(np.float32))
+    axis = 0
 
-        def net0(x, axis):
-            return squeeze(squeeze(square(x), axis), axis)
+    def net0(x, axis):
+        return squeeze(squeeze(square(x), axis), axis)
 
-        out_ms_fun = net0(inputs, axis)
-        grad_net0 = GradOperation(get_all=True)
-        input_grad0 = grad_net0(net0)(inputs, axis)
+    out_ms_fun = net0(inputs, axis)
+    grad_net0 = GradOperation(get_all=True)
+    input_grad0 = grad_net0(net0)(inputs, axis)
 
-        def net1(x, axis):
-            return squeeze0(squeeze0(square0(x), axis), axis)
+    def net1(x, axis):
+        return squeeze0(squeeze0(square0(x), axis), axis)
 
-        out_pynative = net1(inputs, axis)
-        grad_net1 = GradOperation(get_all=True)
-        input_grad1 = grad_net1(net1)(inputs, axis)
+    out_pynative = net1(inputs, axis)
+    grad_net1 = GradOperation(get_all=True)
+    input_grad1 = grad_net1(net1)(inputs, axis)
 
-        allclose_nparray(out_ms_fun.asnumpy(), out_pynative.asnumpy(), 0.001, 0.001)
-        allclose_nparray(input_grad0[0].asnumpy(), input_grad1[0].asnumpy(), 0.001, 0.001)
+    allclose_nparray(out_ms_fun.asnumpy(), out_pynative.asnumpy(), 0.001, 0.001)
+    allclose_nparray(input_grad0[0].asnumpy(), input_grad1[0].asnumpy(), 0.001, 0.001)

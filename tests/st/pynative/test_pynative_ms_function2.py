@@ -35,10 +35,10 @@ def test_pynative_ms_function_control_for_multi_if_break(mode):
     """
     ms.set_context(mode=mode)
 
-    class Net(Cell, MetaFactory):
+    class Net(Cell):
         def __init__(self):
             super().__init__()
-            MetaFactory.__init__(self)
+            # MetaFactory.__init__(self)
             self.relu = P.ReLU()
             self.add = P.TensorAdd()
 

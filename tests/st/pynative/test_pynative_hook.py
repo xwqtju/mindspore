@@ -286,13 +286,13 @@ class HookBase(MetaFactory):
         return out
 
 
-class LeNet5(nn.Cell, HookBase):
+class LeNet5(nn.Cell):
     '''
     LeNet with construct hook
     '''
     def __init__(self):
         super().__init__()
-        HookBase.__init__(self)
+        # HookBase.__init__(self)
         self.conv1 = nn.Conv2d(in_channels=1, out_channels=6, kernel_size=5, pad_mode='valid')
         self.conv2 = nn.Conv2d(in_channels=6, out_channels=16, kernel_size=5, pad_mode='valid')
         self.fc1 = nn.Dense(in_channels=16 * 5 * 5, out_channels=120)
