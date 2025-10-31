@@ -12,17 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
+"""test hsdp performancee feature with msrun 8 card"""
 from tests.mark_utils import arg_mark
-
-
-def _run_hsdp_case_by_name(case_name: str):
-    log = f"log_{case_name}"
-    ret = os.system(
-        f"msrun --worker_num=8 --local_worker_num=8 --log_dir={log} --join=True --master_port=18182\
-            pytest -s hsdp_prefetch.py::{case_name}"
-    )
-    assert ret == 0
+from tests.st.auto_parallel.spmd.hsdp.hsdp_test_common import run_hsdp_case_by_name
 
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
@@ -32,8 +24,9 @@ def test_hsdp_forward_prefetch():
     Description: test hsdp forward prefetch
     Expectation: run success
     """
-    case_name = f"test_hsdp_forward_prefetch"
-    _run_hsdp_case_by_name(case_name)
+    file_name = "hsdp_prefetch.py"
+    case_name = "test_hsdp_forward_prefetch"
+    run_hsdp_case_by_name(file_name, case_name)
 
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="essential")
@@ -43,5 +36,30 @@ def test_hsdp_backward_prefetch():
     Description: test hsdp backward prefetch
     Expectation: run success
     """
-    case_name = f"test_hsdp_backward_prefetch"
-    _run_hsdp_case_by_name(case_name)
+    file_name = "hsdp_prefetch.py"
+    case_name = "test_hsdp_backward_prefetch"
+    run_hsdp_case_by_name(file_name, case_name)
+
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+def test_hsdp_comm_async():
+    """
+    Feature: hsdp enable async comm
+    Description: test hsdp async comm performance
+    Expectation: run success
+    """
+    file_name = "hsdp_comm_async.py"
+    case_name = "test_hsdp_comm_async"
+    run_hsdp_case_by_name(file_name, case_name)
+
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+def test_hsdp_comm_fusion():
+    """
+    Feature: hsdp enable comm fusion
+    Description: test hsdp comm fusion performance
+    Expectation: run success
+    """
+    file_name = "hsdp_comm_fusion.py"
+    case_name = "test_hsdp_comm_fusion"
+    run_hsdp_case_by_name(file_name, case_name)

@@ -22,6 +22,8 @@ class HSDPContext:
         """init  handle and handle process"""
         self.current_grad_handle = None
         self.post_grad_handle_process = None
+        self.reduce_scatter_stream = None
+        self.all_reduce_stream = None
 
     def _process_current_handle(self):
         """wait current handle"""
@@ -41,5 +43,20 @@ class HSDPContext:
         self._process_current_handle()
         self.current_grad_handle = None
         self.post_grad_handle_process = None
+
+    def get_reduce_scatter_stream(self):
+        """get global reduce scatter stream"""
+        if self.reduce_scatter_stream is None:
+            import mindspore as ms
+            self.reduce_scatter_stream = ms.runtime.Stream()
+        return self.reduce_scatter_stream
+
+    def get_all_reduce_stream(self):
+        """get global all reduce stream"""
+        if self.all_reduce_stream is None:
+            import mindspore as ms
+            self.all_reduce_stream = ms.runtime.Stream()
+        return self.all_reduce_stream
+
 
 hsdp_context = HSDPContext()
