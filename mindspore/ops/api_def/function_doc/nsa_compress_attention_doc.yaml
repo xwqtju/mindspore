@@ -1,0 +1,64 @@
+nsa_compress_attention:
+  description: |
+    nsa_compress_attention(query, key, value, scale_value, head_num, compress_block_size, 
+                          compress_stride, select_block_size, select_block_count, 
+                          topk_mask, atten_mask, actual_seq_qlen, 
+                          actual_cmp_seq_kvlen, actual_sel_seq_kvlen) -> tuple[Tensor, Tensor, Tensor, Tensor]
+
+    Use NSA Compress Attention algorithm for attention compression computation (Ascend).
+
+    Note:
+      - Internal layout is fixed to "TND" on Ascend platform.
+      - `actual_seq_qlen`, `actual_cmp_seq_kvlen`, `actual_sel_seq_kvlen` use prefix sum mode.
+      - `compress_block_size`, `compress_stride`, `select_block_size` must be multiples of 16.
+      - `compress_block_size >= compress_stride`
+      - `select_block_size >= compress_block_size`
+      - `select_block_size % compress_stride == 0`
+
+    Args:
+      query (Tensor): Query tensor with shape (T, N, D), dtype float16 or bfloat16.
+      key (Tensor): Key tensor with shape (T, N, D), dtype float16 or bfloat16.
+      value (Tensor): Value tensor with shape (T, N, D), dtype float16 or bfloat16.
+      scale_value (float): Scale factor for attention scores.
+      head_num (int): Number of attention heads.
+      compress_block_size (int): Compress sliding window size.
+      compress_stride (int): Distance between adjacent sliding windows.
+      select_block_size (int): Select block size.
+      select_block_count (int): Number of select blocks.
+      topk_mask (Tensor): TopK mask tensor with shape (S, S), dtype bool.
+      atten_mask (Tensor): Attention mask tensor with shape (S, S), dtype bool.
+      actual_seq_qlen (list[int]): Batch query sequence lengths (prefix sum).
+      actual_cmp_seq_kvlen (list[int]): Batch compress KV sequence lengths (prefix sum).
+      actual_sel_seq_kvlen (list[int]): Batch select KV sequence lengths (prefix sum).
+
+    Returns:
+      tuple, containing four tensors:
+      - **attention_out** (Tensor) - Attention output tensor, same shape and dtype as query.
+      - **topk_indices_out** (Tensor) - TopK indices tensor, shape (T, N, select_block_count), dtype int32.
+      - **softmax_max_out** (Tensor) - Softmax max intermediate result, shape (T, N, 8), dtype float32.
+      - **softmax_sum_out** (Tensor) - Softmax sum intermediate result, shape (T, N, 8), dtype float32.
+
+    Raises:
+      TypeError: If input parameter types are incorrect.
+      ValueError: If input tensor shapes or parameters don't satisfy constraints.
+
+    Supported Platforms:
+      ``Ascend``
+
+    Examples:
+      >>> import numpy as np
+      >>> from mindspore import Tensor, ops
+      >>> T, N, D = 256, 8, 128
+      >>> query = Tensor(np.random.randn(T, N, D).astype(np.float16))
+      >>> key = Tensor(np.random.randn(T, N, D).astype(np.float16))
+      >>> value = Tensor(np.random.randn(T, N, D).astype(np.float16))
+      >>> topk_mask = Tensor(np.ones((T, T), dtype=np.bool_))
+      >>> atten_mask = Tensor(np.ones((T, T), dtype=np.bool_))
+      >>> actual_seq_qlen = [T]
+      >>> actual_cmp_seq_kvlen = [T]
+      >>> actual_sel_seq_kvlen = [T]
+      >>> attention_out, topk_indices_out, softmax_max_out, softmax_sum_out = ops.nsa_compress_attention(
+      ...     query, key, value, 1.0, 8, 16, 8, 16, 1, topk_mask, atten_mask, 
+      ...     actual_seq_qlen, actual_cmp_seq_kvlen, actual_sel_seq_kvlen)
+      >>> print(attention_out.shape)
+      (256, 8, 128)
