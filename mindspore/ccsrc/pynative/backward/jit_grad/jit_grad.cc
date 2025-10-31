@@ -272,7 +272,7 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource, const std::stri
   MS_EXCEPTION_IF_NULL(resource);
   auto jit_forward_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
-  auto primal_fg = BasicClone(jit_forward_graph);
+  auto primal_fg = BasicClone(jit_forward_graph, true);
   bool is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
 
   // Get top cell recompute flag
