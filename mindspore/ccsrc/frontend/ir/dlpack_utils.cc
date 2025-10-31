@@ -146,10 +146,18 @@ DLDataType DLPackUtils::GetDLDataType(const TypeId &type_id) {
 }
 
 DLDevice DLPackUtils::GetDLDevice(size_t device_id) {
-  // only support Ascend now.
   DLDevice ctx;
   ctx.device_id = static_cast<int32_t>(device_id);
-  ctx.device_type = DLDeviceType::kDLExtDev;
+  
+  // Get current device type from MindSpore context
+  const auto &ms_device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (ms_device == kCPUDevice) {
+    ctx.device_type = DLDeviceType::kDLCPU;
+  } else if (ms_device == kAscendDevice) {
+    ctx.device_type = DLDeviceType::kDLExtDev;
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported device type: " << ms_device;
+  }
   return ctx;
 }
 
@@ -227,22 +235,18 @@ TensorPtr DLPackUtils::FromDLPack(DLManagedTensor *dlpack) {
   tensor->set_storage_info(storage_info);
 
   auto dldevice = dlpack->dl_tensor.device;
-  auto device_id = dldevice.device_id;
   auto device_type = dldevice.device_type;
-  if (device_type != kDLExtDev) {
-    MS_LOG(EXCEPTION) << "Unsupported device type: " << device_type;
-  }
-
-  // only support Ascend now.
+  
+  // Get current device type from MindSpore context
   auto ms_context = MsContext::GetInstance();
-  auto ms_device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &ms_device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::DeviceContextKey host_key = {device::DeviceType::kAscend, ms_device_id};
-  if (ms_device != kAscendDevice) {
-    MS_LOG(EXCEPTION) << "Only support Ascend device now, but got " << ms_device;
-  }
-  if (ms_device_id != static_cast<uint32_t>(device_id)) {
-    MS_LOG(EXCEPTION) << "Device id not match, expect " << ms_device_id << ", but got " << device_id;
+  auto ms_device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);  
+  device::DeviceContextKey host_key;
+  if (device_type == kDLCPU) {
+    host_key = {device::DeviceType::kCPU, ms_device_id};
+  } else if (device_type == kDLExtDev) {
+    host_key = {device::DeviceType::kAscend, ms_device_id};
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported device type: " << device_type;
   }
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -316,11 +320,14 @@ DLManagedTensor *DLPackUtils::ToDLPack(const TensorPtr &src) {
   }
   dlm_tensor->handle = view;
   const auto &ms_device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (ms_device != kAscendDevice) {
-    MS_LOG(EXCEPTION) << "Only support Ascend device now, but got " << ms_device;
-  }
   const auto &ms_device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  dlm_tensor->tensor.dl_tensor.device = GetDLDevice(ms_device_id);
+  
+  // Support both CPU and Ascend devices
+  if (ms_device == kCPUDevice || ms_device == kAscendDevice) {
+    dlm_tensor->tensor.dl_tensor.device = GetDLDevice(ms_device_id);
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported device type: " << ms_device;
+  }
   dlm_tensor->tensor.dl_tensor.ndim = static_cast<int32_t>(dlm_tensor->shape.size());
   dlm_tensor->tensor.dl_tensor.dtype = GetDLDataType(src->data_type());
   dlm_tensor->tensor.dl_tensor.shape = view->storage_info()->shape.data();
