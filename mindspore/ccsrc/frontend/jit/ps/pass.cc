@@ -1824,7 +1824,8 @@ bool MutableEliminatePass(const ResourcePtr &resource) {
   opt::irpass::OptimizeIRPassLib irpass;
 
   OptPassGroupMap map({{"mutable_op_eliminate", opt::OptPassConfig({irpass.mutable_op_eliminate_})},
-                       {"mutable_op_eliminate_renormalize", opt::OptPassConfig::Renormalize()}});
+                       {"mutable_op_eliminate_renormalize", opt::OptPassConfig::Renormalize()},
+                       {"mutable_op_eliminate_switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})}});
 
   auto opt_mutable_eliminate = opt::Optimizer::MakeOptimizer("mutable_eliminate", resource, map);
   (void)opt_mutable_eliminate->step(func_graph, false);
