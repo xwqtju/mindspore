@@ -839,8 +839,8 @@ bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor, const tensor::Tenso
                                         src_tensor->data_type(), src_tensor->shape()};
   DeviceAddressMetaData dst_metadata = {true, dst_kernel_tensor->format(), dst_kernel_tensor->dtype_id(),
                                         dst_kernel_tensor->GetShapeVector()};
-  return SyncCopy(dst_kernel_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src,
-                  src_metadata, dst_metadata);
+  return SyncCopy(dst_kernel_tensor->device_address(), src_tensor->device_address(), stream_id, keep_src, src_metadata,
+                  dst_metadata);
   return true;
 }
 bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor, size_t stream_id,
@@ -853,8 +853,8 @@ bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor, const tensor::Tens
                                         src_tensor->data_type(), src_tensor->shape()};
   DeviceAddressMetaData dst_metadata = {true, dst_kernel_tensor->format(), dst_kernel_tensor->dtype_id(),
                                         dst_kernel_tensor->GetShapeVector()};
-  return AsyncCopy(dst_kernel_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src,
-                   src_metadata, dst_metadata);
+  return AsyncCopy(dst_kernel_tensor->device_address(), src_tensor->device_address(), stream_id, keep_src, src_metadata,
+                   dst_metadata);
   return true;
 }
 bool SyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const src_kernel_tensor, size_t stream_id) {
@@ -866,8 +866,8 @@ bool SyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const s
                                         src_kernel_tensor->GetShapeVector()};
   DeviceAddressMetaData dst_metadata = {true, kernel::GetFormatFromStrToEnum(dst_tensor->format()),
                                         dst_tensor->data_type(), dst_tensor->shape()};
-  return SyncCopy(dst_kernel_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src,
-                  src_metadata, dst_metadata);
+  return SyncCopy(dst_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src, src_metadata,
+                  dst_metadata);
   return true;
 }
 bool AsyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const src_kernel_tensor, size_t stream_id,
@@ -880,8 +880,8 @@ bool AsyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const 
                                         src_kernel_tensor->GetShapeVector()};
   DeviceAddressMetaData dst_metadata = {true, kernel::GetFormatFromStrToEnum(dst_tensor->format()),
                                         dst_tensor->data_type(), dst_tensor->shape()};
-  return AsyncCopy(dst_kernel_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src,
-                   src_metadata, dst_metadata);
+  return AsyncCopy(dst_tensor->device_address(), src_kernel_tensor->device_address(), stream_id, keep_src, src_metadata,
+                   dst_metadata);
   return true;
 }
 }  // namespace mindspore
