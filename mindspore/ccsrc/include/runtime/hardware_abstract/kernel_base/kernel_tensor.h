@@ -593,15 +593,17 @@ using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<Ker
 RUNTIME_HARDWARE_EXPORT bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor,
                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id);
 RUNTIME_HARDWARE_EXPORT bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor,
-                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id);
+                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id,
+                                       bool keep_src = true);
 RUNTIME_HARDWARE_EXPORT bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor,
                                       const tensor::TensorPtr &src_tensor, size_t stream_id);
 RUNTIME_HARDWARE_EXPORT bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor,
-                                       const tensor::TensorPtr &src_tensor, size_t stream_id);
+                                       const tensor::TensorPtr &src_tensor, size_t stream_id, bool keep_src = true);
 RUNTIME_HARDWARE_EXPORT bool SyncCopy(const tensor::TensorPtr &dst_tensor,
                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id);
 RUNTIME_HARDWARE_EXPORT bool AsyncCopy(const tensor::TensorPtr &dst_tensor,
-                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id);
+                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id,
+                                       bool keep_src = true);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_OPS_KERNEL_KERNEL_TENSOR_H_

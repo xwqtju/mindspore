@@ -182,7 +182,7 @@ void DeviceAddressUtils::CopyNoneTensorDataToDevice(const device::DeviceContext 
                   << " device address:" << host_device_address->ToString()
                   << " dst device address:" << device_address->ToString();
     if (!device_context->device_res_manager_->SyncAllStreams() ||
-        !SyncCopy(device_address, string_tensor->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(kernel_tensor.get(), string_tensor, kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Failed sync string to device size:" << tensor_size
                     << " device address:" << host_device_address->ToString()
                     << " dst device address:" << device_address->ToString();

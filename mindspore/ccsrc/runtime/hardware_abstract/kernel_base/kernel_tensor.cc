@@ -842,7 +842,8 @@ bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor, const tensor::Tenso
                   src_metadata, dst_metadata);
   return true;
 }
-bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor, size_t stream_id) {
+bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor, size_t stream_id,
+               bool keep_src = true) {
   MS_EXCEPTION_IF_NULL(dst_kernel_tensor);
   MS_EXCEPTION_IF_NULL(src_tensor);
   MS_EXCEPTION_IF_NULL(dst_kernel_tensor->device_address());
@@ -868,7 +869,8 @@ bool SyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const s
                   src_metadata, dst_metadata);
   return true;
 }
-bool AsyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const src_kernel_tensor, size_t stream_id) {
+bool AsyncCopy(const tensor::TensorPtr &dst_tensor, kernel::KernelTensor *const src_kernel_tensor, size_t stream_id,
+               bool keep_src = true) {
   MS_EXCEPTION_IF_NULL(dst_tensor);
   MS_EXCEPTION_IF_NULL(src_kernel_tensor);
   MS_EXCEPTION_IF_NULL(dst_tensor->device_address());
