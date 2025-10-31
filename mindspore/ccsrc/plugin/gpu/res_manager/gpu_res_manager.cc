@@ -397,7 +397,8 @@ DeviceAddressPtr GPUResManager::CreateDeviceAddress(void *ptr, size_t size, cons
 }
 
 bool GPUResManager::SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                             size_t stream_id) const {
+                             size_t stream_id, const DeviceAddressMetaData &src_metadata,
+                             const DeviceAddressMetaData &dst_metadata) const {
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
   if (dst_device_sync->GetDeviceType() == DeviceType::kGPU && src_device_sync->GetDeviceType() == DeviceType::kCPU) {
@@ -410,7 +411,8 @@ bool GPUResManager::SyncCopy(const DeviceAddressPtr &dst_device_sync, const Devi
 }
 
 bool GPUResManager::AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                              size_t stream_id, bool keep_src) const {
+                              size_t stream_id, bool keep_src, const DeviceAddressMetaData &src_metadata,
+                              const DeviceAddressMetaData &dst_metadata) const {
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
   if (dst_device_sync->GetDeviceType() == DeviceType::kGPU && src_device_sync->GetDeviceType() == DeviceType::kCPU) {
@@ -524,14 +526,6 @@ bool GPUResManager::Copy(const DeviceAddressPtr &dst_device_sync, const DeviceAd
     MS_LOG(WARNING) << "Src size is greater than dst size, src device address:" << src_device_address->ToString()
                     << " dst:" << dst_device_address->ToString();
     copy_size = dst_device_address->GetSize();
-  }
-
-  if (copy_type == cudaMemcpyKind::cudaMemcpyDeviceToDevice &&
-      (dst_device_address->format() != src_device_address->format() ||
-       dst_device_address->type_id() != src_device_address->type_id())) {
-    MS_LOG(ERROR) << "Format or type is different,  src device address:" << src_device_address->ToString()
-                  << " dst:" << dst_device_address->ToString();
-    return false;
   }
 
   auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
@@ -740,19 +734,8 @@ std::shared_ptr<void> GPUResManager::AllocateHostMemory(size_t size) const {
 
 MS_REGISTER_HAL_COPY_FUNC(
   DeviceType::kGPU,
-  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id) {
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device::DeviceContextKey host_key = {DeviceType::kGPU, device_id};
-    device::DeviceContext *host_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
-    MS_EXCEPTION_IF_NULL(host_context);
-    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
-    return host_context->device_res_manager_->SyncCopy(dst_device_sync, src_device_sync, stream_id);
-  }),
   ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id,
-      bool keep_src) {
+      const DeviceAddressMetaData &src_metadata, const DeviceAddressMetaData &dst_metadata) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -761,7 +744,21 @@ MS_REGISTER_HAL_COPY_FUNC(
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
     MS_EXCEPTION_IF_NULL(host_context);
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
-    return host_context->device_res_manager_->AsyncCopy(dst_device_sync, src_device_sync, stream_id, keep_src);
+    return host_context->device_res_manager_->SyncCopy(dst_device_sync, src_device_sync, stream_id, src_metadata,
+                                                       dst_metadata);
+  }),
+  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id, bool keep_src,
+      const DeviceAddressMetaData &src_metadata, const DeviceAddressMetaData &dst_metadata) {
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    device::DeviceContextKey host_key = {DeviceType::kGPU, device_id};
+    device::DeviceContext *host_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+    MS_EXCEPTION_IF_NULL(host_context);
+    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+    return host_context->device_res_manager_->AsyncCopy(dst_device_sync, src_device_sync, stream_id, keep_src,
+                                                        src_metadata, dst_metadata);
   }),
   ([](void *dst, const void *src, uint64_t size, size_t stream_id) {
     auto context = MsContext::GetInstance();
