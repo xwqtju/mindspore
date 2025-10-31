@@ -313,8 +313,7 @@ def dataset_call_c_transforms_func(sampler, shard_id=0):
     for data in dataset.create_dict_iterator(output_numpy=True):
         aftersize += 1
 
-    if isinstance(sampler, ds.Sampler) or isinstance(sampler, ds.SequentialSampler) or \
-        isinstance(sampler, ds.WeightedRandomSampler):
+    if isinstance(sampler, (ds.Sampler, ds.SequentialSampler, ds.WeightedRandomSampler)):
         return
 
     padded_samples = [{'image': np.zeros((2, 3, 3), np.uint8), 'label': np.zeros((1), global_type)}]
@@ -586,8 +585,7 @@ def dataset_call_py_transforms_func(sampler, sampler_num):
         l1.append(data['image'])
     l1.clear()
 
-    if isinstance(sampler, ds.Sampler) or isinstance(sampler, ds.SequentialSampler) or \
-        isinstance(sampler, ds.WeightedRandomSampler):
+    if isinstance(sampler, (ds.Sampler, ds.SequentialSampler, ds.WeightedRandomSampler)):
         return
 
     dataset_1 = ds.GeneratorDataset(custom_dataset, column_names=["image", "label"], sampler=sampler,
