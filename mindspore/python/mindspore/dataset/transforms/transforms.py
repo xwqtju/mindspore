@@ -27,9 +27,6 @@ import numpy as np
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 from mindspore.common import dtype as mstype
-import mindspore.dataset.transforms.c_transforms as c_transforms
-import mindspore.dataset.transforms.py_transforms as py_transforms
-import mindspore.dataset.vision.c_transforms as c_vision
 from . import py_transforms_util as util
 from .py_transforms_util import Implementation, FuncWrapper
 from .validators import check_fill_value, check_slice_option, check_slice_op, check_one_hot_op, check_compose_call, \
@@ -214,16 +211,11 @@ class CompoundOperation(TensorOperation, PyTensorOperation, ABC):
         self.transforms = []
         trans_with_imple = []
         for op in transforms:
-            if callable(op) and not hasattr(op, "implementation") and \
-                    not isinstance(op, c_transforms.TensorOperation) and \
-                    not isinstance(op, py_transforms.PyTensorOperation) and \
-                    not isinstance(op, c_vision.ImageTensorOperation):
+            if callable(op) and not hasattr(op, "implementation"):
                 op = util.FuncWrapper(op)
             if hasattr(op, "implementation"):
                 if op.implementation is not None:
                     trans_with_imple.append(op)
-            else:
-                raise RuntimeError("Mixing old legacy c/py_transforms and new unified transforms is not allowed.")
             self.transforms.append(op)
 
         if all([t.implementation == Implementation.PY for t in self.transforms]):

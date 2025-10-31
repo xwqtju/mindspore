@@ -54,8 +54,6 @@ from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _ge
     _enable_distributed_mindrt
 from mindspore.dataset.engine.offload import GetOffloadModel
 from mindspore.communication.management import get_group_size
-from mindspore.dataset.transforms import c_transforms
-from mindspore.dataset.transforms import py_transforms
 from mindspore.dataset import transforms
 from mindspore.dataset.text.utils import SentencePieceModel, DE_C_INTER_SENTENCEPIECE_MODE
 from mindspore.dataset.debug import DebugHook
@@ -3735,8 +3733,7 @@ class MapDataset(UnionBaseDataset):
                 raise ValueError(f"Parameter operations's element of method map should be a dataset processing " +
                                  f"operation instance, but got: {op}. It may be missing parentheses for " +
                                  f"instantiation.")
-            if not isinstance(op, (c_transforms.TensorOperation, py_transforms.PyTensorOperation)) \
-                    and not callable(op):
+            if not callable(op):
                 raise ValueError(f"Parameter operations's element of method map should be a python function or " +
                                  f"class method which should be callable, but got: {op}. It doesn't need parentheses " +
                                  f"for python function or class method.")
@@ -3802,7 +3799,7 @@ class MapDataset(UnionBaseDataset):
         elif count_old_transforms + count_pyfunc + count_non_data_vision_transforms == len(operations):
             operations = self.__insert_debug_wrapper(operations)
             if run_in_thread:
-                operations = transforms.py_transforms.Compose.reduce(operations)
+                operations = transforms.transforms.Compose.reduce(operations)
         else:
             raise RuntimeError("Mixing old legacy c/py_transforms and new unified transforms is not allowed.")
 
@@ -3908,11 +3905,7 @@ class MapDataset(UnionBaseDataset):
         Count the various flavors of transforms operations
         """
         # Count the number of old legacy data and vision c_transforms and py_transforms
-        count_old_transforms = sum(
-            1 if "c_transforms" in str(op)
-            or isinstance(op, (c_transforms.TensorOperation, py_transforms.PyTensorOperation))
-            or ("py_transforms" in str(op) and not isinstance(op, FuncWrapper))
-            else 0 for op in operations)
+        count_old_transforms = 0
         # Count the number of new unified data and vision transforms
         count_new_transforms = sum(1 if hasattr(op, "implementation") and not isinstance(op, FuncWrapper)
                                    else 0 for op in operations)
@@ -4003,9 +3996,7 @@ class MapDataset(UnionBaseDataset):
         decomposed_operations = transforms.transforms.Compose.decompose(self.operations)
         operations = []
         for op in decomposed_operations:
-            if callable(op) and not hasattr(op, "implementation") and str(op).find(
-                    "c_transform") < 0 and not isinstance(op, c_transforms.TensorOperation) and \
-                    not isinstance(op, py_transforms.PyTensorOperation):
+            if callable(op) and not hasattr(op, "implementation"):
                 op = transforms.py_transforms_util.FuncWrapper(op)
             operations.append(op)
         return operations
