@@ -3,7 +3,7 @@ mindspore.mint.nn.BatchNorm3d
 
 .. py:class:: mindspore.mint.nn.BatchNorm3d(num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True, dtype=None)
 
-    在五维输入上应用批归一化。具体内容见论文 `Batch Normalization: Accelerating Deep Network Training by
+    对五维输入进行批归一化。具体内容见论文 `Batch Normalization: Accelerating Deep Network Training by
     Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_ 。
 
     .. math::
@@ -16,7 +16,7 @@ mindspore.mint.nn.BatchNorm3d
         该接口不支持动态Rank。
 
     参数：
-        - **num_features** (int) - 输入的shape :math:`(N, C, D, H, W)` 中的 `C` 值。
+        - **num_features** (int) - :math:`(N, C, D, H, W)` 中的 `C` 值。
         - **eps** (float, 可选) - :math:`\epsilon` 加在分母上的值，以确保数值稳定。默认值： ``1e-5`` 。
         - **momentum** (float, 可选) - 动态均值和动态方差所使用的动量。当想计算累计平均值时，可设置为 ``None``。默认值： ``0.1`` 。
         - **affine** (bool, 可选) - bool类型。设置为 ``True`` 时，可学习到反射参数值。默认值： ``True`` 。
@@ -28,9 +28,7 @@ mindspore.mint.nn.BatchNorm3d
         - **input** (Tensor) - 输入shape为 :math:`(N, C, D, H, W)` 。
 
     输出：
-        Tensor，类型和shape与 `input` 一致。
+        - **output** (Tensor) - 类型和shape与 `input` 一致。
 
     异常：
-        - **TypeError** - `num_features` 不是整数。
-        - **TypeError** - `eps` 不是浮点数。
         - **ValueError** - `num_features` 小于1。
