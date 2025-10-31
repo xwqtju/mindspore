@@ -1,0 +1,89 @@
+# import os
+# import time
+# import stat
+#
+# import numpy as np
+# import torch
+# import mindspore as ms
+# import mindspore.nn as nn
+# import mindspore.context as context
+# import mindspore.ops.operations as P
+# from mindspore.common.tensor import Tensor
+# from mindspore.nn import Cell
+# from mindspore.ops.composite import GradOperation
+# from mindspore.common import ParameterTuple
+#
+# class _Grad(Cell):
+#     def __init__(self, grad, network, wrt_params=False, real_inputs_count=None):
+#         super().__init__()
+#         self.network = network
+#         self.grad = grad
+#         self.sens_param = self.grad.sens_param
+#         self.wrt_params = wrt_params
+#         self.real_inputs_count = real_inputs_count
+#         if self.wrt_params:
+#             self.params = ParameterTuple(self.network.trainable_params())
+#
+#     def __call__(self, *inputs):
+#         if os.getenv("MS_DEV_AUTO_DYNAMIC_SHAPE") == "on":
+#             # auto dynamic convert all inputs and sens in __call__
+#             # here we do convert in advance
+#             # sens will be set static in the following code
+#             self._get_compile_args(inputs)
+#         if self.sens_param and self._dynamic_shape_inputs is not None:
+#             # not support dynamic shape sens
+#             if self.real_inputs_count is None:
+#                 dyn_inputs = self._dynamic_shape_inputs[:-1]
+#                 real_sens = inputs[-1:]
+#             else:
+#                 idx = self.real_inputs_count
+#                 dyn_inputs = self._dynamic_shape_inputs[:idx]
+#                 real_sens = inputs[idx:]
+#             static_sens = list(dyn_inputs) + list(real_sens)
+#             super().set_inputs(*static_sens)
+#
+#         a = time.perf_counter()
+#         out = super().__call__(*inputs)
+#         b = time.perf_counter()
+#         if os.environ.get("perf") == '1':
+#             phase = os.environ.get("PHASE")
+#             flags = os.O_WRONLY | os.O_CREAT
+#             modes = stat.S_IWUSR | stat.S_IRUSR
+#             with os.fdopen(os.open(phase, flags, modes), 'w') as f:
+#                 f.write(str(b - a))
+#         return out
+#
+#     def construct(self, *inputs):
+#         if self.wrt_params:
+#             if self.real_inputs_count is None or self.sens_param is False:
+#                 return self.grad(self.network, self.params)(*inputs)
+#             else:
+#                 real_inputs = inputs[:self.real_inputs_count]
+#                 sense_param_inputs = inputs[self.real_inputs_count:]
+#                 return self.grad(self.network, self.params)(*real_inputs, sense_param_inputs)
+#         else:
+#             if self.real_inputs_count is None or self.sens_param is False:
+#                 return self.grad(self.network)(*inputs)
+#             else:
+#                 real_inputs = inputs[:self.real_inputs_count]
+#                 sense_param_inputs = inputs[self.real_inputs_count:]
+#                 return self.grad(self.network)(*real_inputs, sense_param_inputs)
+#
+#
+# class GradOfFirstInput(_Grad):
+#     """
+#     get grad of first input
+#     """
+#     def __init__(self, network, sens_param=True, real_inputs_count=None):
+#         super().__init__(grad=GradOperation(sens_param=sens_param),
+#                          network=network, real_inputs_count=real_inputs_count)
+#
+#
+# class GradOfAllInputs(_Grad):
+#     """
+#     get grads of all inputs
+#     """
+#     def __init__(self, network, sens_param=True, real_inputs_count=None):
+#         super().__init__(grad=GradOperation(get_all=True, sens_param=sens_param),
+#                          network=network, real_inputs_count=real_inputs_count)
+#
