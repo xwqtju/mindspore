@@ -245,6 +245,9 @@ class Cell(Cell_):
         super().__setattr__("_in_strategy", None)
         super().__setattr__("_out_strategy", None)
         super().__setattr__("has_bprop", False)
+        super().__setattr__("_saved_tensors_pack_hook", None)
+        super().__setattr__("_saved_tensors_unpack_hook", None)
+
         if hasattr(self, "bprop"):
             super().__setattr__("has_bprop", True)
 
@@ -3697,6 +3700,32 @@ class Cell(Cell_):
                 "The backward hook return value size is {} not equal to input size {}".format(
                     len(backward_hook_input), len(grad_input)))
         return backward_hook_input
+
+    def register_saved_tensors_hooks(self, pack_hook, unpack_hook):
+        """
+        Register the saved tensors hooks function.
+
+        Args:
+            pack_hook (Callable): pack hook function.
+            unpack_hook (Callable): unpack hook function.
+
+        Returns:
+            None.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+        """
+        self._saved_tensors_pack_hook = pack_hook
+        self._saved_tensors_unpack_hook = unpack_hook
+
+
+    def disable_saved_tensors_hooks(self):
+        """
+        Disable the saved tensors hooks function.
+        """
+        self._saved_tensors_pack_hook = None
+        self._saved_tensors_unpack_hook = None
+
 
 class GraphCell(Cell):
     """

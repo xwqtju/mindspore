@@ -133,7 +133,7 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
       is_grad_by_j_(is_grad_by_j) {
   {
     TraceGuard guard(MakeTraceInfo<TraceGradFprop>(primal_graph->debug_info()));
-    k_graph_ = std::make_shared<FuncGraph>();
+    this->set_k_graph(std::make_shared<FuncGraph>());
   }
   // To keep switch or switch_layer's inputs from being inlined
   k_graph_->set_indirect(primal_graph->indirect());
@@ -841,7 +841,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
 
     auto functor = std::make_shared<DFunctor>(primal, resources_, false, is_grad_by_j_);
     functor->Init();
-    functor->k_graph_ = fg;
+    functor->set_k_graph(fg);
 
     return fg;
   }
@@ -1184,6 +1184,11 @@ void DFunctor::CallDoutHoleOnTape() const {
 }
 
 FuncGraphPtr DFunctor::k_graph() { return k_graph_; }
+
+void DFunctor::set_k_graph(const FuncGraphPtr &k) {
+  k_graph_ = k;
+  k->set_python_obj(primal_graph_->python_obj());
+}
 
 FuncGraphPtr DFunctor::tape() { return tape_; }
 
