@@ -36,6 +36,8 @@
 #include "frontend/jit/trace/trace_recorder.h"
 #include "pybind_api/ir/tensor/storage/storage_py.h"
 #include "pybind_api/pynative/backward_node_py.h"
+#include "pynative/forward/pyboost/converter.h"
+#include "pybind_api/ir/tensor/tensor_storage_info.h"
 
 namespace mindspore {
 namespace tensor {
@@ -1311,6 +1313,23 @@ static PyObject *TensorPython_ToDLPack(PyObject *self, PyObject *args) {
   return result.release().ptr();
   HANDLE_MS_EXCEPTION_END
 }
+extern PyObject *TensorPython_Set(PyObject *self, PyObject *args, PyObject *kwargs) {
+  HANDLE_MS_EXCEPTION
+  static pynative::PythonArgParser parser(
+    {
+      "Set()",
+      "Set(storage source)",
+      "Set(storage source, int storage_offset, tuple[int]|list[int] shape, tuple[int]|list[int] stride=None)",
+      "Set(tensor source)",
+      "Set(tensor source, int storage_offset, tuple[int]|list[int] shape, tuple[int]|list[int] stride=None)",
+    },
+    "set_");
+  auto parse_args = parser.Parse(args, kwargs, true);
+  PyType<TensorPy> *py_tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+  TensorPy &tensor_py = py_tensor->value;
+  return PackTensor(ModifyStorageInfo::TensorSet_(tensor_py, parse_args));
+  HANDLE_MS_EXCEPTION_END
+}
 
 static PyMethodDef Tensor_methods[] = {
   {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
@@ -1626,6 +1645,27 @@ static PyMethodDef Tensor_methods[] = {
    "shared host memory with device."},
   {"from_dlpack", (PyCFunction)TensorPython_FromDLPack, METH_STATIC | METH_VARARGS, "from_dlpack."},
   {"to_dlpack", (PyCFunction)TensorPython_ToDLPack, METH_VARARGS, "to_dlpack."},
+  {"set_", (PyCFunction)TensorPython_Set, METH_VARARGS | METH_KEYWORDS, R"mydelimiter(
+                                Sets the underlying storage, shape, and strides. 
+                                If source is a tensor, self tensor will share the same storage and have the same shape and strides as source. 
+                                Changes to elements in one tensor will be reflected in the other.
+                                If source is a Storage, the method sets the underlying storage, offset, shape, and stride.
+
+                                Args:
+                                    source (Tensor or Storage):  the tensor or storage to use
+                                    storage_offset (int, optional):  the offset in the storage
+                                    shape (tuple, optional):  the desired shape. Defaults to the size of the source.
+                                    stride (tuple, optional):  the desired stride. Defaults to C-contiguous strides. 
+
+                                Examples:
+                                    >>> data = ms.Tensor([10, 20, 30], dtype = ms.float32)
+                                    >>> target = ms.Tensor(np.zeros(3))
+                                    >>> print(target)
+                                    [0., 0., 0.]
+                                    >>> target.set_(data)
+                                    >>> print(target)
+                                    [10., 20., 30.]  
+                                )mydelimiter"},
   {NULL, NULL, 0, NULL}};
 
 extern void TensorPy_pydealloc(PyObject *obj) {

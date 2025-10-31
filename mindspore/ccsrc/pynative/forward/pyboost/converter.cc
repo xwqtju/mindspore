@@ -31,6 +31,7 @@
 #include "include/utils/tensor_utils.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
 #include "mindspore/core/include/utils/value_utils.h"
+#include "include/common/utils/storage_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -938,6 +939,12 @@ bool IsTensor(PyObject *obj) {
   }
   return false;
 }
+bool IsStorage(PyObject *obj) {
+  if (IsPyObjectStoragePy(obj)) {
+    return true;
+  }
+  return false;
+}
 
 bool CheckArgsAsIntlist(PyObject *obj, bool as_intlist) {
   int idx;
@@ -1279,6 +1286,8 @@ bool TypeCheck(PyObject *obj, const ops::OP_DTYPE &type, int &idx, ConvertPair &
   switch (type) {
     case OP_DTYPE::DT_TENSOR:
       return IsTensor(obj);
+    case OP_DTYPE::DT_STORAGE:
+      return IsStorage(obj);
     case OP_DTYPE::DT_NUMBER:
       return parse::ParseUtilsCheckScalar(obj);
     case OP_DTYPE::DT_FLOAT:
@@ -1707,7 +1716,23 @@ std::string PythonArgParser::PrintParseError(PyObject *args, PyObject *kwargs, c
   }
   auto type_list = GetParseTypeListString(args, kwargs);
   if (error_msg.empty()) {
-    return prim::BuildFunctionalErrorMsg(function_name_, type_list, is_method);
+    bool in_map = prim::IsFunctionalRegInMap(function_name_, is_method);
+    if (in_map) {
+      return prim::BuildFunctionalErrorMsg(function_name_, type_list, is_method);
+    } else {
+      size_t signature_idx = signatures_.size();
+      std::vector<std::string> function_signature;
+      for (size_t idx = 0; idx < signature_idx; ++idx) {
+        auto sig_str = is_method ? "Tensor." + function_name_ + signatures_[idx]->ToString()
+                                 : function_name_ + signatures_[idx]->ToString();
+        function_signature.emplace_back("\"" + sig_str + "\"");
+      }
+      auto ss = prim::BuildApiInputInfo(function_name_, type_list);
+      for (auto &function_sign : function_signature) {
+        ss << function_sign << "\n";
+      }
+      return ss.str();
+    }
   } else {
     auto ss = prim::BuildApiInputInfo(function_name_, type_list);
     for (auto &error_info : error_msg) {
