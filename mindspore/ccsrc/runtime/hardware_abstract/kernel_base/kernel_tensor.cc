@@ -802,7 +802,8 @@ void KernelTensor::set_pointer_ref_count(KernelTensor *const other) {
 }
 }  // namespace kernel
 
-bool SyncCopy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_kernel_tensor, size_t stream_id) {
+bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor, kernel::KernelTensor *const src_kernel_tensor,
+              size_t stream_id) {
   MS_EXCEPTION_IF_NULL(dst_kernel_tensor);
   MS_EXCEPTION_IF_NULL(src_kernel_tensor);
   MS_EXCEPTION_IF_NULL(dst_kernel_tensor->device_address());

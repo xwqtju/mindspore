@@ -885,6 +885,9 @@ void DeviceAddressUtils::LazyCopy(const tensor::TensorPtr &tensor, size_t stream
   }
   MS_EXCEPTION_IF_NULL(dst);
   MS_LOG(DEBUG) << "Lazy copy for dst " << dst->ToString() << " src " << src->ToString() << " on stream " << stream_id;
+  DeviceAddressMetaData src_metadata = {true, src->format(), src->type_id(), src->GetShapeVector()};
+  DeviceAddressMetaData dst_metadata = {true, kernel::GetFormatFromStrToEnum(tensor->format()), tensor->data_type(),
+                                        tensor->shape()};
   if (src->GetDeviceType() != device::DeviceType::kCPU && dst->GetDeviceType() == device::DeviceType::kCPU) {
     if (!SyncCopy(dst, src, stream_id)) {
       MS_LOG(EXCEPTION) << "Lazy Sync copy failed. dst " << dst->ToString() << " src " << src->ToString()
