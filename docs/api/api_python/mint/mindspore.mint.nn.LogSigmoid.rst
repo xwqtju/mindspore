@@ -21,8 +21,4 @@ mindspore.mint.nn.LogSigmoid
         - **input** (Tensor) - LogSigmoid的输入，数据类型为bfloat16，float16或float32。shape为 :math:`(*)` ，其中 :math:`*` 表示任意的附加维度。
 
     输出：
-        Tensor，数据类型和shape与 `input` 的相同。
-
-    异常：
-        - **TypeError** - `input` 的数据类型既不是bfloat16，float16也不是float32。
-        - **TypeError** - `input` 不是一个Tensor。
+        - **output** (Tensor) - 数据类型和shape与 `input` 的相同。

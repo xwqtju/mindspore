@@ -152,20 +152,15 @@ class LogSigmoid(Cell):
           The shape is :math:`(*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
-        Tensor, with the same type and shape as the `input`.
-
-    Raises:
-        TypeError: If dtype of `input` is not bfloat16, float16 and float32.
-        TypeError: If `input` is not a Tensor.
+        - **output** (Tensor) - with the same type and shape as the `input`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor
-        >>> net = mint.nn.LogSigmoid()
-        >>> input = Tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> net = mindspore.mint.nn.LogSigmoid()
+        >>> input = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
         >>> output = net(input)
         >>> print(output)
         [-0.31326166 -0.12692806 -0.04858734]
