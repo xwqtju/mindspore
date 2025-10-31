@@ -822,15 +822,15 @@ class ConvTranspose2d(_ConvTranspose):
     Applies a 2D transposed convolution operator over an input image
     composed of several input planes.
 
-    This module can be seen as the gradient of Conv2d with respect to its input.
-    It is also known as a fractionally-strided convolution or
-    a deconvolution (although it is not an actual deconvolution operation as it does
-    not compute a true inverse of convolution).
+    This module performs a two-dimensional transposed convolution operation. In the backpropagation of 
+    neural network errors, it corresponds to computing the gradient of the Conv2d layer with respect to its 
+    input, hence the name fractionally strided convolution or deconvolution. Note that it is not the 
+    mathematical inverse of convolution.
 
     The parameters `kernel_size`, `stride`, `padding`, `output_padding` can either be:
 
-    - a single ``int`` -- in which case the same value is used for the height and width dimensions
-    - a ``tuple`` of two ints -- in which case, the first `int` is used for the height dimension,
+    - a single ``int`` -- At this time, the same value is used for the height and width dimensions
+    - a ``tuple`` of two ints -- At this time, the first `int` is used for the height dimension,
       and the second `int` for the width dimension
 
     .. warning::
@@ -868,10 +868,10 @@ class ConvTranspose2d(_ConvTranspose):
           :math:`k = \frac{groups}{C_\text{out} * \prod_{i=0}^{1}\text{kernel_size}[i]}` .
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})` .
+        - **input** (Tensor) - :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})` .
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(C_{out}, H_{out}, W_{out})`, where
+        - **output** (Tensor) - :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(C_{out}, H_{out}, W_{out})`, where
 
         .. math::
               H_{out} = (H_{in} - 1) \times \text{stride}[0] - 2 \times \text{padding}[0] + \text{dilation}[0]
@@ -884,18 +884,17 @@ class ConvTranspose2d(_ConvTranspose):
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import mint
+        >>> import mindspore
         >>> # With square kernels and equal stride
-        >>> m = mint.nn.ConvTranspose2d(16, 33, 3, stride=2)
+        >>> m = mindspore.mint.nn.ConvTranspose2d(16, 33, 3, stride=2)
         >>> # non-square kernels and unequal stride and with padding
-        >>> m = mint.nn.ConvTranspose2d(16, 33, (3, 5), stride=(2, 1), padding=(4, 2))
-        >>> input = mint.randn(20, 16, 50, 100)
+        >>> m = mindspore.mint.nn.ConvTranspose2d(16, 33, (3, 5), stride=(2, 1), padding=(4, 2))
+        >>> input = mindspore.mint.randn(20, 16, 50, 100)
         >>> output = m(input)
         >>> # exact output size can be also specified as an argument
-        >>> input = mint.randn(1, 16, 12, 12)
-        >>> downsample = mint.nn.Conv2d(16, 16, 3, stride=2, padding=1)
-        >>> upsample = mint.nn.ConvTranspose2d(16, 16, 3, stride=2, padding=1)
+        >>> input = mindspore.mint.randn(1, 16, 12, 12)
+        >>> downsample = mindspore.mint.nn.Conv2d(16, 16, 3, stride=2, padding=1)
+        >>> upsample = mindspore.mint.nn.ConvTranspose2d(16, 16, 3, stride=2, padding=1)
         >>> h = downsample(input)
         >>> h.shape
         (1, 16, 6, 6)
