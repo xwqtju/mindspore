@@ -39,6 +39,8 @@
 #include "include/cluster/topology/collective_manager.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "tools/error_handler/error_config.h"
+#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
+#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 
 namespace mindspore {
 namespace runtime {
@@ -1332,6 +1334,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     GraphCaptureManager::GetInstance().SetInReplay(need_replay_graph);
 
     if (!need_capture_graph && !need_replay_graph) {
+      if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+        MemUseAnalyzer::GetInstance().InitGraphInfo(this, device_contexts_[0]);
+      }
       if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels by execution order failed for graph: " << graph_->ToString();
