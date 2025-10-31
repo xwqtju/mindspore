@@ -50,9 +50,10 @@ int MaskedScatterCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   mask_shape_ = inputs.at(kIndex1)->GetShapeVector();
   updates_shape_ = inputs.at(kIndex2)->GetShapeVector();
   output_shape_ = outputs.at(kIndex0)->GetShapeVector();
-  x_numElements_ = static_cast<size_t>(std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies<size_t>()));
-  updates_numElements_ =
-    static_cast<size_t>(std::accumulate(updates_shape_.begin(), updates_shape_.end(), 1, std::multiplies<size_t>()));
+  x_numElements_ = static_cast<size_t>(
+    std::accumulate(x_shape_.begin(), x_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>()));
+  updates_numElements_ = static_cast<size_t>(
+    std::accumulate(updates_shape_.begin(), updates_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>()));
   need_broadcast_ = (x_shape_ == mask_shape_) ? false : true;
   size_t mask_dims = mask_shape_.size();
   std::vector<int64_t> x_shape_reverse = x_shape_;

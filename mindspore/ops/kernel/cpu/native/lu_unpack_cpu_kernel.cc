@@ -205,7 +205,8 @@ bool LuUnpackCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *
   int64_t Lu_data_stride = Lu_data_dim1 * Lu_data_dim2;
   int64_t Lu_pivots_stride = Lu_pivots_dim;
   int64_t batch_num =
-    std::accumulate(input_0_shape_.begin(), input_0_shape_.end(), 1, std::multiplies<int>()) / Lu_data_stride;
+    std::accumulate(input_0_shape_.begin(), input_0_shape_.end(), static_cast<int>(1), std::multiplies<int>()) /
+    Lu_data_stride;
   for (int64_t matrix_index = 0; matrix_index < batch_num; matrix_index++) {
     T_pivots *Lu_pivots_working_ptr = input_x1 + matrix_index * Lu_pivots_stride;
     LuUnpack(inputs, outputs, Lu_data_dim1, Lu_pivots_dim, Lu_pivots_working_ptr, matrix_index, matrix_size,

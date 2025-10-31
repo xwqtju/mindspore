@@ -154,7 +154,8 @@ uint32_t FSEDecodeKernel::FixedBitFloatDequantTask() {
   float *centroids = reinterpret_cast<float *>(io_addrs_[C4NUM]);
   float *output = reinterpret_cast<float *>(io_addrs_[C6NUM]);
 
-  int out_count = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<int>());
+  int out_count =
+    std::accumulate(output_shape_.begin(), output_shape_.end(), static_cast<int>(1), std::multiplies<int>());
   uint64_t state = Pop(chunks, table_log_);
   while ((curr_chunk_index_ >= 0) || (bit_count_table[state] == 0) || (curr_bit_count_ > 0)) {
     if (out_count == 0) {
@@ -176,7 +177,8 @@ uint32_t FSEDecodeKernel::FixedBitHalfDequantTask() {
   int *intput_shape = reinterpret_cast<int *>(io_addrs_[C5NUM]);
   Eigen::half *output = reinterpret_cast<Eigen::half *>(io_addrs_[C6NUM]);
 
-  int out_count = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<int>());
+  int out_count =
+    std::accumulate(output_shape_.begin(), output_shape_.end(), static_cast<int>(1), std::multiplies<int>());
   std::vector<int> input_shape_vector(intput_shape, intput_shape + input_shape_size_);
   std::vector<int> index_maps;
   auto ret = NCHW_TO_FRAC_NZ(input_shape_vector, output_shape_, &index_maps);

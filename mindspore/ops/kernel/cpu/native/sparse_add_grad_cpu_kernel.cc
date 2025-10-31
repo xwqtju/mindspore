@@ -79,10 +79,10 @@ int SparseAddGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     (void)std::transform(out_indices_shape.begin(), out_indices_shape.end(), std::back_inserter(out_indices_shape_),
                          LongToSize);
 
-    auto x1_indices_size_ =
-      std::accumulate(x1_indices_shape_.begin(), x1_indices_shape_.end(), 1, std::multiplies<size_t>());
-    auto x2_indices_size_ =
-      std::accumulate(x2_indices_shape_.begin(), x2_indices_shape_.end(), 1, std::multiplies<size_t>());
+    auto x1_indices_size_ = std::accumulate(x1_indices_shape_.begin(), x1_indices_shape_.end(), static_cast<size_t>(1),
+                                            std::multiplies<size_t>());
+    auto x2_indices_size_ = std::accumulate(x2_indices_shape_.begin(), x2_indices_shape_.end(), static_cast<size_t>(1),
+                                            std::multiplies<size_t>());
 
     output_size_list_.push_back(x1_indices_size_);
     output_size_list_.push_back(x2_indices_size_);

@@ -133,7 +133,7 @@ bool IsStrategyFlat(const StrategyPtr &str) {
 }
 
 size_t DevicesForDimensions(const Dimensions &dims) {
-  return std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<size_t>());
+  return std::accumulate(dims.begin(), dims.end(), static_cast<size_t>(1), std::multiplies<size_t>());
 }
 
 bool HasStrategy(std::shared_ptr<OperatorInfo> op) {

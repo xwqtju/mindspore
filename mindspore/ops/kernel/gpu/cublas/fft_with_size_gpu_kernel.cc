@@ -209,7 +209,8 @@ bool FFTWithSizeGpuKernelMod::MakeCufftPlan(const std::vector<KernelTensor *> &i
   }
   auto input_shape = inputs[0]->GetShapeVector();
   auto output_shape = outputs[0]->GetShapeVector();
-  int batch = std::accumulate(input_shape.begin(), input_shape.end() - rank_, 1, std::multiplies<int>());
+  int batch =
+    std::accumulate(input_shape.begin(), input_shape.end() - rank_, static_cast<int>(1), std::multiplies<int>());
   // array of dimensions for fft transformation
   std::vector<int> shape_for_trans(input_shape.end() - rank_, input_shape.end());
   shape_for_trans.back() =
@@ -217,9 +218,9 @@ bool FFTWithSizeGpuKernelMod::MakeCufftPlan(const std::vector<KernelTensor *> &i
   std::vector<int> inembed(input_shape.end() - rank_, input_shape.end());
   std::vector<int> onembed(output_shape.end() - rank_, output_shape.end());
   // product of all dimensions to be transformed.
-  int idist = std::accumulate(inembed.begin(), inembed.end(), 1, std::multiplies<int>());
+  int idist = std::accumulate(inembed.begin(), inembed.end(), static_cast<int>(1), std::multiplies<int>());
   // product of all dimensions to be transformed.
-  int odist = std::accumulate(onembed.begin(), onembed.end(), 1, std::multiplies<int>());
+  int odist = std::accumulate(onembed.begin(), onembed.end(), static_cast<int>(1), std::multiplies<int>());
   CHECK_CUFFT_RET_WITH_ERROR_RET_FALSE(cufftCreate(&cufft_plan_),
                                        "For '" << kernel_name_ << "', it failed to call cufftCreate.");
   CHECK_CUFFT_RET_WITH_ERROR_RET_FALSE(

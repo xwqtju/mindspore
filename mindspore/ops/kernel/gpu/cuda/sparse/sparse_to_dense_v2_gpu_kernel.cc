@@ -71,9 +71,12 @@ int SparseToDenseV2GpuKernelMod::Resize(const std::vector<KernelTensor *> &input
   for (size_t i = 0; i < output_shape.size(); ++i) {
     output_elements *= output_shape[i];
   }
-  indices_num_ = std::accumulate(indices_shape_.begin(), indices_shape_.end(), 1, std::multiplies<size_t>());
-  values_num_ = std::accumulate(input_shape_values.begin(), input_shape_values.end(), 1, std::multiplies<size_t>());
-  output_num_ = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<size_t>());
+  indices_num_ =
+    std::accumulate(indices_shape_.begin(), indices_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
+  values_num_ = std::accumulate(input_shape_values.begin(), input_shape_values.end(), static_cast<size_t>(1),
+                                std::multiplies<size_t>());
+  output_num_ =
+    std::accumulate(output_shape_.begin(), output_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   size_t output_size = output_elements * value_size_;
   output_size_list_.push_back(output_size);
   return KRET_OK;

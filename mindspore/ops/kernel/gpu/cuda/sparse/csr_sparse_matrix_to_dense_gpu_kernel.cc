@@ -61,7 +61,7 @@ int CSRSparseMatrixToDenseGpuKernelMod::Resize(const std::vector<KernelTensor *>
   MS_EXCEPTION_IF_CHECK_FAIL(!output_shape_.empty(), "output_shape_ should not be empty!");
   ndim = dense_shape_shape_[kIndex0];
   rows = row_ptr_shape_[kIndex0] - 1;
-  nums = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<size_t>());
+  nums = std::accumulate(output_shape_.begin(), output_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
 
   auto GetNums = [](const std::vector<int64_t> &shape) {
     size_t res = 1;

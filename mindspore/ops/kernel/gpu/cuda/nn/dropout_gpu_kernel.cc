@@ -54,7 +54,8 @@ int DropoutFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   }
 
   MS_EXCEPTION_IF_CHECK_FAIL(!input_shape_.empty(), "input shape should not be empty!");
-  num_count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  num_count_ =
+    std::accumulate(input_shape_.begin(), input_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   input_size_ = abstract::TypeIdSize(inputs[kIndex0]->dtype_id()) * num_count_;
   output_size_ = abstract::TypeIdSize(outputs[kIndex0]->dtype_id()) * num_count_;
   InitSizeLists();

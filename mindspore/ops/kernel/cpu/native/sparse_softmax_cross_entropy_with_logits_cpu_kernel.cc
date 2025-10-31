@@ -60,8 +60,8 @@ int SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::Resize(const std::vector<Ke
     MS_LOG(EXCEPTION) << "Labels shape value must be equal to the Logits except the last dimension of Logits";
   }
 
-  batch_size_ =
-    static_cast<size_t>(std::accumulate(label_shape.begin(), label_shape.end(), 1, std::multiplies<size_t>()));
+  batch_size_ = static_cast<size_t>(
+    std::accumulate(label_shape.begin(), label_shape.end(), static_cast<size_t>(1), std::multiplies<size_t>()));
   class_num_ = static_cast<size_t>(logits_shape.back());
   if (batch_size_ == 0 || class_num_ == 0) {
     MS_LOG(EXCEPTION) << "Invalid batch size or class num input!";

@@ -97,25 +97,26 @@ class AdamInfer : public abstract::OpInferBase {
                                                prim_name);
     } else {
       if (beta1_power_shape.size() == 1 || beta1_power_shape.size() == 0) {
-        (void)CheckAndConvertUtils::CheckInteger(
-          "beta1_power_shape element num",
-          std::accumulate(beta1_power_shape.begin(), beta1_power_shape.end(), 1, std::multiplies<int>()), kEqual, 1,
-          prim_name);
+        (void)CheckAndConvertUtils::CheckInteger("beta1_power_shape element num",
+                                                 std::accumulate(beta1_power_shape.begin(), beta1_power_shape.end(),
+                                                                 static_cast<int>(1), std::multiplies<int>()),
+                                                 kEqual, 1, prim_name);
       } else {
         MS_EXCEPTION(ValueError) << "The rank of beta1_power must be 0 or 1 but got " << lr_shape.size();
       }
       if (beta2_power_shape.size() == 1 || beta2_power_shape.size() == 0) {
-        (void)CheckAndConvertUtils::CheckInteger(
-          "beta2_power_shape element num",
-          std::accumulate(beta2_power_shape.begin(), beta2_power_shape.end(), 1, std::multiplies<int>()), kEqual, 1,
-          prim_name);
+        (void)CheckAndConvertUtils::CheckInteger("beta2_power_shape element num",
+                                                 std::accumulate(beta2_power_shape.begin(), beta2_power_shape.end(),
+                                                                 static_cast<int>(1), std::multiplies<int>()),
+                                                 kEqual, 1, prim_name);
       } else {
         MS_EXCEPTION(ValueError) << "The rank of beta2_power must be 0 or 1 but got " << lr_shape.size();
       }
       if (lr_shape.size() == 1 || lr_shape.size() == 0) {
         (void)CheckAndConvertUtils::CheckInteger(
-          "lr_shape element num", std::accumulate(lr_shape.begin(), lr_shape.end(), 1, std::multiplies<int>()), kEqual,
-          1, prim_name);
+          "lr_shape element num",
+          std::accumulate(lr_shape.begin(), lr_shape.end(), static_cast<int>(1), std::multiplies<int>()), kEqual, 1,
+          prim_name);
       } else {
         MS_EXCEPTION(ValueError) << "The rank of lr must be 0 or 1 but got " << lr_shape.size();
       }

@@ -50,7 +50,8 @@ int ApproximateEqualGpuKernelMod::Resize(const std::vector<KernelTensor *> &inpu
   }
   std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeVector().begin(),
                                                            inputs.at(kIndex0)->GetDeviceShapeVector().end());
-  input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_elements_ =
+    std::accumulate(input_shape_.begin(), input_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   output_size_list_.push_back(input_elements_ * sizeof(bool));
   return KRET_OK;
 }

@@ -76,7 +76,7 @@ int64_t DETensor::ElementNum() const {
     // element number of scalar is 1
     return 1;
   }
-  return std::accumulate(shape_.begin(), shape_.end(), 1, std::multiplies<int64_t>());
+  return std::accumulate(shape_.begin(), shape_.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
 }
 
 std::shared_ptr<const void> DETensor::Data() const {

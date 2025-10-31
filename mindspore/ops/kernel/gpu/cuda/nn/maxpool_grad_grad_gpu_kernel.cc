@@ -112,13 +112,15 @@ int MaxPoolGradGradGpuKernelMod::Resize(const std::vector<KernelTensor *> &input
   input_depth_ = LongToInt(in_shapes_[depth_index_]);
   input_height_ = LongToInt(in_shapes_[height_index_]);
   input_width_ = LongToInt(in_shapes_[width_index_]);
-  input_batch_stride_ = std::accumulate(in_shapes_.begin() + 1, in_shapes_.end(), 1, std::multiplies<size_t>());
+  input_batch_stride_ =
+    std::accumulate(in_shapes_.begin() + 1, in_shapes_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
 
   out_shapes_ = outputs[kIndex0]->GetShapeVector();
   output_depth_ = LongToInt(out_shapes_[depth_index_]);
   output_height_ = LongToInt(out_shapes_[height_index_]);
   output_width_ = LongToInt(out_shapes_[width_index_]);
-  output_batch_stride_ = std::accumulate(out_shapes_.begin() + 1, out_shapes_.end(), 1, std::multiplies<size_t>());
+  output_batch_stride_ =
+    std::accumulate(out_shapes_.begin() + 1, out_shapes_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
 
   CalPad();
   return KRET_OK;

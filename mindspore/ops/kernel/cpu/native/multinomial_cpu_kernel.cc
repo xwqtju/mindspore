@@ -84,7 +84,8 @@ int MultinomialCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   }
 
   input_shape_ = inputs[0]->GetShapeVector();
-  int64_t elem_num = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  int64_t elem_num =
+    std::accumulate(input_shape_.begin(), input_shape_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
   (void)workspace_size_list_.emplace_back(elem_num * sizeof(TypeIdToType(input0_dtype_)));
   return ret;
 }
