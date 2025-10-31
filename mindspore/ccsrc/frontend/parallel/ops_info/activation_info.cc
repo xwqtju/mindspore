@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
+#include <string>
 #include <utility>
 #include <functional>
 #include <numeric>
@@ -37,6 +38,8 @@ namespace parallel {
 Status Activation::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
 Status Activation::CheckStrategy(const StrategyPtr &strategy) { return CheckStrategyValue(strategy, inputs_shape_); }
+
+// Status MulsInfo::GetAttrs() { return SUCCESS; }
 
 Status ActivationInfo::GetAttrs() {
   if (attrs_.size() < ACTIVATION_ATTR_SIZE) {
@@ -1489,6 +1492,7 @@ Status SwigluInfo::InferOutputTensorInfo() {
   return SUCCESS;
 }
 
+// REGISTER(MulsInfo);
 REGISTER(ActivationInfo);
 REGISTER(GeLUInfo);
 REGISTER(ClampScalarInfo);

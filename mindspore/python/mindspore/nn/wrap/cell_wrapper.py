@@ -535,6 +535,7 @@ def _pipeline_clear_grad(accu_grad, grad):
 
 def grad_scale(scale, grad):
     """grad_scale"""
+    ## 这里切muls了
     new_grad = scale * grad
     grad = ops.depend(grad, new_grad)
     zeros = ops.zeros_like(grad)
