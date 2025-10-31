@@ -191,15 +191,17 @@ void FinalizeCommunication() {
     }
     MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << " ok";
   }
-  distributed::collective::CollectiveManager::instance()->ClearCacheInitedGroups();
+  distributed::collective::CollectiveManager::instance()->ClearInitResult();
   MS_LOG(WARNING) << "Finalize communication end";
 }
 
 void RebuildHcclWorldGroup() {
   MS_LOG(WARNING) << "Try to rebuild hccl world group communication";
   UCEException::GetInstance().set_rebuild_group_flag(true);
+  device::GroupOptions config = {};
+  config.async = true;
   auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(kHcclWorldGroup);
-  auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks);
+  auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks, config);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Rebuild group:" << kHcclWorldGroup << " failed, ranks: " << ranks;
   }
@@ -211,23 +213,22 @@ void RebuildSubCommunication() {
   MS_LOG(WARNING) << "Try to rebuild sub communication";
   UCEException::GetInstance().set_rebuild_group_flag(true);
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
+  device::GroupOptions config = {};
+  config.async = true;
   for (const auto &item : group_info) {
     if (item.first == kHcclWorldGroup) {
       continue;
     }
     MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << ", ranks: " << item.second;
-    if (!distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(item.first, item.second)) {
+    if (!distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(item.first, item.second, config)) {
       MS_LOG(EXCEPTION) << "Rebuild group:" << item.first << " failed, ranks: " << item.second;
     }
     MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << " ok";
   }
-  while (group_info.size() != distributed::collective::CollectiveManager::instance()->InitedGroupSize()) {
-    MS_LOG(DEBUG) << "Wait all group init ok";
-  }
+  (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   MS_LOG(WARNING) << "All group init done";
   UCEException::GetInstance().set_force_stop_flag(false);
   UCEException::GetInstance().clear_uce_error();
-  UCEException::GetInstance().set_rootinfo_clean_flag(false);
   MS_LOG(WARNING) << "Rebuild communication end";
 }
 bool IsRebootNode() { return UCEException::GetInstance().is_reboot_node(); }
@@ -237,30 +238,40 @@ void SetIsRebootNode(bool is_reboot) {
   UCEException::GetInstance().set_reboot_node(is_reboot);
 }
 
+void SetRebootNodeType(const std::string &type) {
+  MS_LOG(WARNING) << "Set is reboot node reboot type: " << type;
+  UCEException::GetInstance().set_reboot_type(type);
+}
+
+string GetRebootNodeType() {
+  return UCEException::GetInstance().get_reboot_type();
+}
+
+void SetIsHotSwitch(bool is_hot_switch) {
+  MS_LOG(WARNING) << "Set is hot switch flag: " << is_hot_switch;
+  UCEException::GetInstance().set_is_hot_switch(is_hot_switch);
+  if (!is_hot_switch) {
+    // reset reboot node flag when reset arf flag at train step end
+    UCEException::GetInstance().set_reboot_node(false);
+    UCEException::GetInstance().set_reboot_type("");
+    UCEException::GetInstance().set_rebuild_group_flag(false);
+  }
+}
+
+bool GetIsHotSwitch() { return UCEException::GetInstance().is_hot_switch(); }
+
 void SetIsArf(bool is_arf) {
   MS_LOG(WARNING) << "Set is arf flag: " << is_arf;
   UCEException::GetInstance().set_is_arf(is_arf);
   if (!is_arf) {
     // reset reboot node flag when reset arf flag at train step end
     UCEException::GetInstance().set_reboot_node(false);
+    UCEException::GetInstance().set_reboot_type("");
     UCEException::GetInstance().set_rebuild_group_flag(false);
   }
 }
 
 bool GetIsArf() { return UCEException::GetInstance().is_arf(); }
-
-void CleanRootInfo() {
-  if (!UCEException::GetInstance().need_clean_rootinfo() || UCEException::GetInstance().check_rootinfo_clean_flag()) {
-    return;
-  }
-  MS_LOG(WARNING) << "Start clean unique id";
-  auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
-  for (const auto &item : group_info) {
-    distributed::collective::CollectiveManager::instance()->ClearUniqueID(item.first);
-  }
-  UCEException::GetInstance().set_rootinfo_clean_flag(true);
-  MS_LOG(WARNING) << "End clean unique id";
-}
 
 void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Try to pre-launch send recv. device id: " << device_id;
@@ -362,13 +373,16 @@ void RegTFT(py::module *m) {
   (void)m->def(
     "_tft_finish_record_threads", []() { mindspore::tools::TFTWaitSem::GetInstance().FinishRecordThreads(); },
     "TFT finish recording newly created threads");
-  (void)m->def("_clean_rootinfo", &CleanRootInfo, "Clean comm root info.");
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
   (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
   (void)m->def("is_reboot_node", &IsRebootNode, "Get reboot node flag.");
   (void)m->def("_pre_launch_send_recv", &RePreLaunchSendRecv, "PreLaunch Send Recv before launch graph.");
   (void)m->def("set_is_reboot_node", &SetIsRebootNode, "Set reboot node flag for arf.");
+  (void)m->def("set_reboot_type", &SetRebootNodeType, "Set reboot node type, arf or hot_switch.");
+  (void)m->def("get_reboot_type", &GetRebootNodeType, "Get reboot node type, arf or hot_switch.");
+  (void)m->def("set_is_hot_switch", &SetIsHotSwitch, "Set hot switch flag.");
+  (void)m->def("check_is_hot_switch", &GetIsHotSwitch, "Get hot switch flag.");
   (void)m->def("check_is_arf", &GetIsArf, "Get arf flag.");
   (void)m->def("set_is_arf", &SetIsArf, "Set arf flag.");
   (void)m->def("_reg_snapshot_params", &mindspore::RegSnapshotParams, "Register parameters for snapshot",
