@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_json_generator.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_json_generator.h"
 
 #include <set>
 #include <tuple>
@@ -28,7 +28,7 @@
 #include "utils/ms_context.h"
 #include "backend/ms_backend/graph_fusion/core/graph_builder.h"
 #include "include/utils/callback.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_json_flags.h"
 #include "mindspore/ccsrc/utils/symbol_engine/symbol_engine_impl.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
