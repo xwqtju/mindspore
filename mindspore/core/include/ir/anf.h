@@ -33,7 +33,9 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
-#include "utils/os.h"
+#ifdef _MSC_VER
+#include "dirent.h"  // NOLINT
+#endif
 
 // A MindSpore ANF IR defined here.
 // with BNF followed:
@@ -92,6 +94,10 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
 class Scope;
 using ScopePtr = std::shared_ptr<Scope>;
+
+#ifdef _MSC_VER
+using ssize_t = SSIZE_T;
+#endif
 
 // AnfNode is the basic class of the IR definition derived from Base.
 // Only two types of nodes are derived: CNode and ANode.
