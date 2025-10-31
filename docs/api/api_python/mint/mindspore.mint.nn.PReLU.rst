@@ -3,7 +3,7 @@ mindspore.mint.nn.PReLU
 
 .. py:class:: mindspore.mint.nn.PReLU(num_parameters=1, init=0.25, dtype=None)
 
-    逐元素计算PReLU（PReLU Activation Operator）激活函数。
+    逐元素计算输入tensor的PReLU（PReLU Activation Operator）激活函数。
 
     公式定义为：
 
@@ -23,7 +23,7 @@ mindspore.mint.nn.PReLU
 
     .. note::
         - 通道数是输入的第二个维度值。当输入的维度小于2时，则没有通道维度，此时通道数等于1。
-        - 在GE模式下，输入tensor的秩必须大于1，否则会触发报错。
+        - 在GE模式下，输入tensor的秩必须大于1，否则会报错。
 
     参数：
         - **num_parameters** (int，可选) - 可训练参数 :math:`w` 的数量。虽然这个参数可以接受一个int作为输入，但只有两个值是合法的，值是1或输入Tensor `input` 的通道数。默认值： ``1`` 。
@@ -34,4 +34,4 @@ mindspore.mint.nn.PReLU
         - **input** (Tensor) - PReLU的输入Tensor。
 
     输出：
-        Tensor，数据类型和shape与 `input` 相同。
+        - **output** (Tensor) - 数据类型和shape与 `input` 相同。

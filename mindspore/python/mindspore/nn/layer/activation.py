@@ -1249,7 +1249,7 @@ class PReLU(Cell):
 
 class PReLUExt(Cell):
     r"""
-    Applies PReLU activation function element-wise.
+    Calculate the PReLU (PReLU Activation Operator) activation function of the input tensor element by element.
 
     PReLU is defined as:
 
@@ -1272,7 +1272,7 @@ class PReLUExt(Cell):
         - Channel dim is the 2nd dim of input. When input has dims < 2, then there is
           no channel dim and the number of channels = 1.
         - In GE mode, the rank of the input tensor must be greater than 1;
-          otherwise, an error will be triggered.
+          otherwise, an error will be reported.
 
     Args:
         num_parameters (int, optional): number of `w` to learn. Although it takes an int as input,
@@ -1285,17 +1285,16 @@ class PReLUExt(Cell):
         - **input** (Tensor) - The input of PReLU.
 
     Outputs:
-        Tensor, with the same dtype and shape as the `input`.
+        - **output** (Tensor) - with the same dtype and shape as the `input`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
         >>> import numpy as np
-        >>> x = Tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
-        >>> prelu = nn.PReLUExt()
+        >>> x = mindspore.tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
+        >>> prelu = mindspore.nn.PReLUExt()
         >>> output = prelu(x)
         >>> print(output)
         [[[[0.1 0.6]
