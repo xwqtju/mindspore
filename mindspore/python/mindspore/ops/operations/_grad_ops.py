@@ -36,7 +36,8 @@ from ..auto_generate import (AbsGrad, ACosGrad, LogitGrad, AcoshGrad, AsinGrad, 
                              ResizeBicubicGrad, HSigmoidGrad, CholeskyGrad, ResizeNearestNeighborGrad, LayerNormGrad,
                              HShrinkGrad, LayerNormGradGrad, SiLUGrad, MaximumGrad, MaximumGradGrad, RmsNormGrad,
                              FlashAttentionScoreGrad, UpsampleTrilinear3DGrad, UpsampleNearest3DGrad, MaskedSelectGrad,
-                             BinaryCrossEntropyGrad, SoftShrinkGrad, SoftMarginLossGrad, SeluGrad, SmoothL1LossGrad)
+                             BinaryCrossEntropyGrad, SoftShrinkGrad, SoftMarginLossGrad, SeluGrad, SmoothL1LossGrad,
+                             AdaptiveMaxPool2DGrad)
 
 
 class SparseFillEmptyRowsGrad(Primitive):
@@ -769,14 +770,6 @@ class AvgPool3DGrad(Primitive):
         self.count_include_pad = validator.check_value_type('count_include_pad', count_include_pad, bool, self.name)
         self.divisor_override = validator.check_value_type('divisor_override', divisor_override, int, self.name)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
-
-
-class AdaptiveMaxPool2DGrad(Primitive):
-    """Gradients of the adaptive max pool 2D operation."""
-    @prim_attr_register
-    def __init__(self):
-        """Initialize AdaptiveMaxPool2DGrad"""
-        self.init_prim_io_names(inputs=['y_grad', 'x', 'argmax'], outputs=['x_grad'])
 
 
 class MaxPoolGrad(_PoolGrad):
