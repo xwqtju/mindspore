@@ -34,6 +34,8 @@
 #include "tools/profiler/profiling.h"
 #include "tools/profiler/profiler.h"
 
+#include "utils/ms_context.h"
+
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "include/utils/compile_cache_context.h"
 #include "include/utils/config_manager.h"
@@ -473,6 +475,11 @@ std::map<string, string> GenerateJitConfigMap(const py::dict &jit_config) {
 void ExecutorPy::SetJitConfig(const py::dict &config) {
   auto jit_config = GenerateJitConfigMap(config);
   PhaseManager::GetInstance().set_jit_config(jit_config);
+  
+  auto infer_boost_iter = jit_config.find("infer_boost");
+  if (infer_boost_iter != jit_config.end()) {
+    MsContext::GetInstance()->SetJitInferBoost(infer_boost_iter->second);
+  }
 }
 
 namespace {
@@ -596,8 +603,7 @@ bool ExecutorPy::Compile(const py::object &source, const py::tuple &args, const 
       std::map<std::string, std::string> custom_info;
       custom_info["phase"] = py::cast<std::string>(phase);
       uint64_t start_time = profiler::GetClockSyscnt();
-      auto jit_config = GenerateJitConfigMap(config);
-      PhaseManager::GetInstance().set_jit_config(jit_config);
+      SetJitConfig(config);
       res = CompileInner(source, args, kwargs, phase);
       (void)profiler::CollectHostInfo(kCompiler, kCompiler, kCompiler, start_time, profiler::GetClockSyscnt(), 1,
                                       custom_info);
