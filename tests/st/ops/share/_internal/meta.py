@@ -126,12 +126,15 @@ class OpsFactory():
         self.ref = op_info.ref
         self.op_name = op_info.name
         self.op_sample_inputs_func = op_info.op_sample_inputs_func
+        self.op_reference_inputs_func = op_info.op_reference_inputs_func
+        self.op_error_inputs_func = op_info.op_error_inputs_func
         self._sample_inputs = None
 
         # get supported dtypes for the op with entire environment.
         device = ms.context.get_context('device_target').lower()
         if device == 'ascend':
-            if MSContext.get_instance().get_ascend_soc_version() == 'ascend910b':
+            self.ascend_name = MSContext.get_instance().get_ascend_soc_version()
+            if self.ascend_name == 'ascend910b':
                 self.supported_dtypes = op_info.dtypes_ascend910b
             else:
                 self.supported_dtypes = op_info.dtypes_ascend
@@ -163,7 +166,7 @@ class OpsFactory():
         """Generate random dout tensors for the op.
 
         Args:
-            return_torch_douts (bool): Whether to return PyTorch douts.
+            return_torch_douts (bool): Whether to return Benchmark douts.
 
         Returns:
             list | None: Random douts or None when not requested.

@@ -28,7 +28,7 @@ from tests.st.ops.share._op_info.op_info import OpInfo, BinaryOpInfo
 from tests.st.ops.share._op_info.op_info import sample_inputs_binary_op_func
 from tests.st.ops.share._op_info.op_common import dtypes_as_torch, dtypes_extra_uint
 from tests.st.ops.share._op_info.op_common import SMALL_DIM_SIZE
-from tests.st.ops.share._internal.utils import make_tensor, OpSampleInput
+from tests.st.ops.share._internal.utils import OpSampleInput, OpErrorInput, make_tensor
 from typing import Dict, Optional
 
 # op_sample_inputs_func for ops
@@ -121,6 +121,34 @@ def dynamic_inputs_add_sub_ext_func(op_info: OpInfo, dtype=None, device=None, **
             ))
     return sample_inputs
 
+# op_error_inputs_func for ops
+def error_inputs_add_sub_ext_func(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate error inputs for add/sub_ext ops.
+    '''
+    # other shape does not match input
+    yield OpErrorInput(
+        op_sample_input=OpSampleInput(
+            op_input=make_tensor(shape=(2,), dtype=ms.float32),
+            op_args=(make_tensor(shape=(3,), dtype=ms.float32),),
+            op_kwargs={},
+            op_name=op_info.name,
+        ),
+        op_error_type=ValueError,
+        op_error_info='other shape does not match input',
+    )
+    # other is not tensor or number
+    yield OpErrorInput(
+        op_sample_input=OpSampleInput(
+            op_input=make_tensor(shape=(2,), dtype=ms.float32),
+            op_args=((1, 2),),
+            op_kwargs={},
+            op_name=op_info.name,
+        ),
+        op_error_type=TypeError,
+        op_error_info='other is not tensor or number',
+    )
+
 # op_func_grad, used by gradient comparison if there are kwargs in op
 def add_ext_func_grad(x, y, alpha=1):
     return mint.add(x, y, alpha=alpha)
@@ -141,6 +169,7 @@ op_db: Dict[str, OpInfo] = {
         dtypes_cpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
         dtypes_gpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
         op_sample_inputs_func=sample_inputs_add_sub_ext_func,
+        op_error_inputs_func=error_inputs_add_sub_ext_func,
         op_dynamic_inputs_func=dynamic_inputs_add_sub_ext_func,
     ),
     'sub_ext': BinaryOpInfo(
@@ -154,6 +183,7 @@ op_db: Dict[str, OpInfo] = {
         dtypes_cpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
         dtypes_gpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
         op_sample_inputs_func=sample_inputs_add_sub_ext_func,
+        op_error_inputs_func=error_inputs_add_sub_ext_func,
         op_dynamic_inputs_func=dynamic_inputs_add_sub_ext_func,
     ),
 }
