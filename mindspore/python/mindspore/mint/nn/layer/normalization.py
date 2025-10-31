@@ -221,7 +221,7 @@ class BatchNorm1d(_BatchNorm):
 
 class BatchNorm2d(_BatchNorm):
     r"""
-    Applies Batch Normalization over a 4D input as described in the paper
+    Perform batch normalization on four-dimensional inputs as described in the paper
     `Batch Normalization: Accelerating Deep Network Training by Reducing
     Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_ .
 
@@ -238,8 +238,8 @@ class BatchNorm2d(_BatchNorm):
         - This API does not support Dynamic Rank.
 
     Args:
-        num_features (int): `C` from an expected input of shape :math:`(N, C, H, W)`.
-        eps (float, optional): a value added to the denominator for numerical stability.
+        num_features (int): `C` from :math:`(N, C, H, W)`.
+        eps (float, optional): add to the denominator to ensure the value is stable.
             Default: ``1e-5`` .
         momentum (float, optional): the value used for the running_mean and running_var
             computation. Can be set to ``None`` for cumulative moving average. Default: ``0.1`` .
@@ -252,14 +252,12 @@ class BatchNorm2d(_BatchNorm):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
 
     Inputs:
-        - **input** (Tensor) - The input with shape :math:`(N, C, H, W)`.
+        - **input** (Tensor) - :math:`(N, C, H, W)`.
 
     Outputs:
-        Tensor, has the same type and shape as `input`.
+        - **output** (Tensor) - has the same type and shape as `input`.
 
     Raises:
-        TypeError: If `num_features` is not an int number.
-        TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
 
     Supported Platforms:
@@ -267,16 +265,15 @@ class BatchNorm2d(_BatchNorm):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
-        >>> input_x = mindspore.Tensor([0.3, 0.4, 0.5, 0.3])
+        >>> input_x = mindspore.tensor([0.3, 0.4, 0.5, 0.3])
         >>> input_x = input_x.reshape((2, 2, 1, 1))
-        >>> net = mint.nn.BatchNorm2d(2)
+        >>> net = mindspore.mint.nn.BatchNorm2d(2)
         >>> output = net(input_x)
         >>> print(output)
-        [[[[0.29999852]]
-          [[0.399998  ]]]
-         [[[0.4999975 ]]
-          [[0.29999852]]]]
+        [[[[-0.99950075]]
+          [[ 0.9980087 ]]]
+         [[[ 0.999501  ]]
+          [[-0.9980097 ]]]]
     """
 
     def _check_input_dim(self, input):
