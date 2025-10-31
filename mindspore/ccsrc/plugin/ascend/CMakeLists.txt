@@ -20,6 +20,9 @@ file(GLOB_RECURSE ASCEND_910B_OBJ_SRC
 set_property(SOURCE ${ASCEND_910B_OBJ_SRC}
         PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
 add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
+
+target_link_libraries(mindspore_frontend PRIVATE mindspore_ascend)
+
 set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 
 set(MS_KERNELS_INTERNAL_LIB_PATH
