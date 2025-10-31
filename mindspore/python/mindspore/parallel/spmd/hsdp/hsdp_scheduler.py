@@ -129,7 +129,7 @@ class HSDPScheduler:
         for hsdp_param in self.hsdp_state.hsdp_params:
             if not hsdp_param.param.requires_grad:
                 continue
-            if self.config.comm_fusion:
+            if self.config.grad_fusion:
                 hsdp_param.param.register_hook(self._get_grad_buffer_hook(hsdp_param))
             else:
                 hsdp_param.param.register_hook(self.grad_hook.get_hook(hsdp_param))

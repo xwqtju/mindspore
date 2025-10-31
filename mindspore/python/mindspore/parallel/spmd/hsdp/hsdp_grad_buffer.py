@@ -44,6 +44,9 @@ class HSDPGradBuffer:
         self.unsharded_grad_buffer = None
         self.prefetch_handle = None
         self.prefetch_data = None
+        self.reduce_type = self.dtype
+        if self.config.reduce_dtype is not None:
+            self.reduce_type = self.config.reduce_dtype
 
     def add_param(self, hsdp_param):
         """add param to buffer"""
@@ -92,23 +95,19 @@ class HSDPGradBuffer:
         if self.config.shard_level != OptimizerLevel.SHARD_OPT:
             acc_grad_shape = (1, self.numel)
             self.acc_grad_buffer_dim0 = 1
-        acc_grad_type = self.dtype
-        if self.config.reduce_dtype is not None:
-            acc_grad_type = self.config.reduce_dtype
-        self.acc_dtype = acc_grad_type
-        self.acc_grad_buffer = Parameter(initializer("zeros", acc_grad_shape, self.acc_dtype), requires_grad=False)
+        self.acc_grad_buffer = Parameter(initializer("zeros", acc_grad_shape, self.reduce_type), requires_grad=False)
 
     def _copy_grad_to_unsharded_buffer(self):
         """copy grad to buffer"""
-        self.unsharded_grad_buffer = Tensor(shape=(self.shard_size, self.numel), dtype=self.acc_dtype)
+        self.unsharded_grad_buffer = Tensor(shape=(self.shard_size, self.numel), dtype=self.reduce_type)
         for hsdp_param in self.hsdp_params:
             if hsdp_param.grad is None:
                 raise ValueError("HSDP param grad can't be None with comm fusion.")
             start_index = hsdp_param.grad_buffer_start_index
             end_index = hsdp_param.grad_buffer_end_index
             buffer_view = self.unsharded_grad_buffer[:, start_index:end_index]
-            if self.dtype != self.acc_dtype:
-                buffer_view[:] = ops.cast(hsdp_param.grad.view(self.shard_size, -1), self.acc_dtype)[:]
+            if self.dtype != self.reduce_type:
+                buffer_view[:] = ops.cast(hsdp_param.grad.view(self.shard_size, -1), self.reduce_type)[:]
             else:
                 buffer_view[:] = hsdp_param.grad.view(self.shard_size, -1)[:]
 
@@ -123,7 +122,7 @@ class HSDPGradBuffer:
         if buffer is None:
             buffer = self.sharded_grad_buffer
 
-        if self.dtype != self.acc_dtype:
+        if self.dtype != self.reduce_type:
             buffer = op.cast(buffer, self.dtype)
 
         if self.config.grad_scale != 1.0:

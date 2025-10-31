@@ -69,7 +69,7 @@ class HSDPState:
 
     def _init_grad_buffers(self):
         """init grad buffers"""
-        if not self.config.comm_fusion:
+        if not self.config.grad_fusion:
             return
 
         bucket_infos = {}
@@ -148,7 +148,7 @@ class HSDPState:
 
     @_no_grad()
     def zero_grads(self):
-        if not self.config.comm_fusion:
+        if not self.config.grad_fusion:
             for hsdp_param in self.hsdp_params:
                 if not hsdp_param.param.requires_grad:
                     continue
@@ -160,7 +160,7 @@ class HSDPState:
     @_no_grad()
     def set_grad_ready(self, hsdp_param):
         """set grad ready"""
-        if not self.config.comm_fusion:
+        if not self.config.grad_fusion:
             return
         buffer = self.param_to_buffer.get(hsdp_param, None)
         if buffer is not None:
@@ -171,7 +171,7 @@ class HSDPState:
     @_no_grad()
     def set_requires_grad_sync(self, requires_grad_sync):
         """set requires grad sync flag to control gradient sync."""
-        if not self.config.comm_fusion:
+        if not self.config.grad_fusion:
             return
         for buffer in self.grad_buffers:
             buffer.set_requires_grad_sync(requires_grad_sync)

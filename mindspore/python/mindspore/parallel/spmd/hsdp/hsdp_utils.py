@@ -47,8 +47,8 @@ class HSDPConfig:
                 use_pynative_hook: use pynative hook or graph hook for hsdp implement.
                 reduce_dtype: set gradient reduce dtype.
                 comm_async: use async communication op for grad reduction.
-                comm_fusion: use communication op fusion to reduce the number of communication op.:
-                bucket_size: the size of comm fusion buffer
+                comm_fusion: use communication op fusion to reduce the number of communication op.
+                bucket_size: the size of comm fusion buffer.
         """
         self.shard_size = shard_size
         self.threshold = threshold
@@ -60,3 +60,4 @@ class HSDPConfig:
         self.comm_async = comm_fusion
         self.comm_fusion = comm_fusion
         self.bucket_size = bucket_size
+        self.grad_fusion = comm_fusion and bucket_size > 0
