@@ -3,7 +3,7 @@ mindspore.ops.amax
 
 .. py:function:: mindspore.ops.amax(input, axis=None, keepdims=False, *, initial=None, where=None)
 
-    返回tensor在指定轴上的最大值。
+    返回输入tensor在指定轴上的最大值。
 
     参数：
         - **input** (Tensor[Number]) - 输入tensor。
