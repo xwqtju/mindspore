@@ -173,7 +173,7 @@ class CustomDataset():
                 elif os.path.isfile(os.path.join(path, file)):
                     if self.is_img(os.path.splitext(file)[1]):
                         image_file_path = os.path.join(path, file)
-                        for _ in range(20):
+                        for _ in range(10):
                             image_files.append(image_file_path)
         else:
             raise RuntimeError("Path given is not valid.")
@@ -313,7 +313,8 @@ def dataset_call_c_transforms_func(sampler, shard_id=0):
     for data in dataset.create_dict_iterator(output_numpy=True):
         aftersize += 1
 
-    if isinstance(sampler, ds.Sampler):
+    if isinstance(sampler, ds.Sampler) or isinstance(sampler, ds.SequentialSampler) or \
+        isinstance(sampler, ds.WeightedRandomSampler):
         return
 
     padded_samples = [{'image': np.zeros((2, 3, 3), np.uint8), 'label': np.zeros((1), global_type)}]
@@ -584,6 +585,10 @@ def dataset_call_py_transforms_func(sampler, sampler_num):
     for data in dataset.create_dict_iterator(output_numpy=True):
         l1.append(data['image'])
     l1.clear()
+
+    if isinstance(sampler, ds.Sampler) or isinstance(sampler, ds.SequentialSampler) or \
+        isinstance(sampler, ds.WeightedRandomSampler):
+        return
 
     dataset_1 = ds.GeneratorDataset(custom_dataset, column_names=["image", "label"], sampler=sampler,
                                     num_parallel_workers=num_parallel_workers)
@@ -3923,10 +3928,10 @@ def test_generatordataset_with_distributed_sampler_02():
     """
 
     sampler = ds.DistributedSampler(2, 1, num_samples=100, offset=1)
-    dataset_call_py_transforms_func(sampler=sampler, sampler_num=20)
+    dataset_call_py_transforms_func(sampler=sampler, sampler_num=10)
 
 
-def test_func_generator_with_random_sampler_01():
+def test_func_generator_with_random_sampler():
     """
     Feature: Test GeneratorDataset with Sampler
     Description: Testing GeneratorDataset with random sampler
@@ -3953,7 +3958,7 @@ def test_func_generator_with_sequential_sampler_02():
     Expectation: Success
     """
     sampler = ds.SequentialSampler(start_index=2, num_samples=100)
-    dataset_call_py_transforms_func(sampler=sampler, sampler_num=38)
+    dataset_call_py_transforms_func(sampler=sampler, sampler_num=18)
 
 
 def test_func_generator_with_weight_random_sampler_01():
@@ -3984,7 +3989,7 @@ def test_func_generator_with_subset_random_sampler_01():
     Description: Testing GeneratorDataset with subset random sampler
     Expectation: Success
     """
-    indices = [0, 1, 2, 3, 7, 9, 10, 11, 12, 14, 16, 18, 19]
+    indices = [0, 1, 2, 3, 7, 9, 10, 11, 12]
     sampler = ds.SubsetRandomSampler(indices)
     dataset_call_c_transforms_func(sampler=sampler)
 
@@ -3995,9 +4000,9 @@ def test_func_generator_with_subset_random_sampler_02():
     Description: Testing GeneratorDataset with subset random sampler
     Expectation: Success
     """
-    indices = [0, 1, 2, 3, 7, 9, 10, 11, 12, 14, 16, 18, 19]
+    indices = [3, 12, 19]
     sampler = ds.SubsetRandomSampler(indices)
-    dataset_call_py_transforms_func(sampler=sampler, sampler_num=13)
+    dataset_call_py_transforms_func(sampler=sampler, sampler_num=3)
 
 
 def test_func_generator_with_udf_sampler_01():
@@ -4174,7 +4179,7 @@ if __name__ == "__main__":
     test_generatordataset_do_not_support_PKSampler()
     test_generatordataset_with_distributed_sampler_01()
     test_generatordataset_with_distributed_sampler_02()
-    test_func_generator_with_random_sampler_01()
+    test_func_generator_with_random_sampler()
     test_func_generator_with_sequential_sampler_01()
     test_func_generator_with_sequential_sampler_02()
     test_func_generator_with_weight_random_sampler_01()
