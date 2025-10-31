@@ -43,6 +43,8 @@
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ccsrc/runtime/core/actors/remote_memory/mem_use_analyzer.h"
+
 namespace mindspore {
 namespace runtime {
 namespace {
@@ -892,6 +894,7 @@ void KernelRunner::SendMemoryAllocReqHP(OpContext<KernelTensor> *const context, 
   }
 }
 
+// TODO: FreeMemByRefCount
 void KernelRunner::SendMemoryFreeReq(OpContext<KernelTensor> *const context) {
   MemoryManagerActor::GetInstance()->FreeMemory(&new_memory_free_list_, device_contexts_[0], context, GetAID());
   // Free the address that is the temp store for kernel input copy.
@@ -1248,6 +1251,10 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     return;
   }
 
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
+  }
+
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (!memory_alloc_list_.empty()) {
@@ -1307,6 +1314,10 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
       SendMemoryFreeReq(context);
     }
   }
+
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
+  }
 }
 
 void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const context) {
@@ -1314,6 +1325,10 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop launch kernel: "
                                          << kernel_->fullname_with_scope();
     return;
+  }
+
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
   }
 
   // 1. Allocate memory.
@@ -1363,6 +1378,10 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     if (new_memory_free_list_.size() > 0 && copy_output_kernel_tensors_.empty()) {
       SendMemoryFreeReq(context);
     }
+  }
+
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }
 
