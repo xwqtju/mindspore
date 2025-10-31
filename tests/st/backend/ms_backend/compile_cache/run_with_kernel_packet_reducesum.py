@@ -40,6 +40,7 @@ def helper(net, inputs_dyn, inputs, expect):
         assert all(np.allclose(e, o.asnumpy(), 1e-4, 1e-4) for e, o in zip(expect, output))
 
 
+@ms.jit
 class ReduceSumNet(nn.Cell):
     """
     ReduceSumNet

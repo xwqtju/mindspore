@@ -309,7 +309,7 @@ class ParameterEliminator {
  public:
   ParameterEliminator() = default;
   virtual ~ParameterEliminator() = default;
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &) {
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &opt) {
     bool changes = false;
     while (true) {
       const auto &[fg, callers] = SearchFuncGraphCallers(func_graph, eliminate_only_returned_parameter_);
@@ -327,6 +327,7 @@ class ParameterEliminator {
         // Erase the arguments for eliminated parameters.
         AdjustCallerArgs(fg, caller, unused_parameter_indexes);
       }
+      opt->set_is_untyped_generated();
       changes = true;
     }
     return changes;

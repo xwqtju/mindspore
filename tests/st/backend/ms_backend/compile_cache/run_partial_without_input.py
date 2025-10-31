@@ -16,8 +16,7 @@
 test compile cache with control flow.
 """
 import numpy as np
-from mindspore import context
-from mindspore import Tensor, Parameter, ops, lazy_inline, nn
+from mindspore import Tensor, Parameter, ops, lazy_inline, nn, context, jit
 from mindspore.nn import Cell
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
@@ -43,11 +42,13 @@ class SubNet(Cell):
         self.gamma = Tensor(np.ones([3]).astype(np.float32))
         self.beta = Tensor(np.ones([3]).astype(np.float32))
 
+    @jit
     def construct(self, sub_input):
         output, _, _ = self.layer_norm(sub_input, self.gamma, self.beta)
         return output
 
 
+@jit
 class SingleIfNet(nn.Cell):
     """
     SingleIfNet
@@ -98,8 +99,6 @@ class GradNet(nn.Cell):
 
 
 if __name__ == "__main__":
-    # graph mode
-    context.set_context(mode=context.GRAPH_MODE)
     context.set_context(jit_level='O0')
 
     input_x = Tensor(2, mstype.int32)
